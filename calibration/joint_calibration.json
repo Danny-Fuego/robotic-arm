@@ -1,0 +1,187 @@
+{
+  "_notes": "Real angles: shoulder = angle of upper arm from horizontal, forward. Pot raw = Arduino 10-bit (0-1023 on 5 V). Re-fit raw coefficients when switching to the ADS1115. Elbow real angle = bend relative to the upper arm (0 = forearm in line with upper arm, positive = bent back, negative = folded forward); measured with the upper arm vertical, elbow_rel = forearm_from_horizontal - 90. Wrist real angle = bend relative to the forearm (0 = in line, positive = bent back), measured with the forearm vertical. Wrist is mounted reversed, so its scale is positive.",
+  "shoulder": {
+    "pca_channel": 14,
+    "pot_index": 1,
+    "date": "2026-12-05",
+    "cmd_limits": [
+      0,
+      160
+    ],
+    "cmd_vertical": 31.7,
+    "real_from_cmd": {
+      "offset": 120.26,
+      "scale": -0.9536,
+      "rms_deg": 0.74,
+      "worst_deg": 1.35,
+      "points": 15
+    },
+    "raw_from_cmd": {
+      "offset": 144.05,
+      "scale": 1.9834,
+      "rms_deg": 1.52,
+      "backlash_deg": 2.66
+    },
+    "real_from_raw": {
+      "offset": 189.51,
+      "scale": -0.4808
+    },
+    "real_range_deg": [
+      120,
+      -33
+    ],
+    "data_files": [
+      "calibration/shoulder_real_angles.csv",
+      "calibration/shoulder_sweep_20261205_161059.csv",
+      "calibration/shoulder_sweep_20261205_161418.csv",
+      "calibration/shoulder_sweep_20261205_163737.csv"
+    ],
+    "cmd_horizontal": 126.1
+  },
+  "elbow": {
+    "pca_channel": 13,
+    "pot_index": 2,
+    "date": "2026-12-05",
+    "cmd_limits": [
+      0,
+      170
+    ],
+    "cmd_inline": 23.4,
+    "real_from_cmd": {
+      "offset": 21.76,
+      "scale": -0.9286,
+      "rms_deg": 0.64,
+      "worst_deg": 1.19,
+      "points": 11
+    },
+    "real_from_raw": {
+      "offset": -163.03,
+      "scale": 0.2946,
+      "rms_deg": 0.8
+    },
+    "raw_from_cmd": {
+      "offset": 628.43,
+      "scale": -3.1873,
+      "rms_deg": 0.93,
+      "backlash_deg": 1.19
+    },
+    "real_range_deg": [
+      22,
+      -136
+    ],
+    "notes": "Catches on itself just past 170.",
+    "data_files": [
+      "calibration/elbow_real_angles.csv",
+      "calibration/elbow_sweep_20261205_205051.csv"
+    ]
+  },
+  "wrist": {
+    "pca_channel": 12,
+    "pot_index": 3,
+    "date": "2026-12-05",
+    "mounting": "reversed (higher command = bends back)",
+    "cmd_limits": [
+      25,
+      180
+    ],
+    "cmd_inline": 149.3,
+    "real_from_cmd": {
+      "offset": -147.94,
+      "scale": 0.9908,
+      "rms_deg": 1.42,
+      "worst_deg": 2.45,
+      "points": 10
+    },
+    "real_from_raw": {
+      "offset": 49.78,
+      "scale": -0.31541,
+      "rms_deg": 1.55
+    },
+    "real_range_deg": [
+      30,
+      -123
+    ],
+    "notes": "Gripper servo hits the forearm below 20. Pot noisier (sd ~2-3 raw) while holding after upward moves.",
+    "data_files": [
+      "calibration/wrist_real_angles.csv",
+      "calibration/wrist_sweep_20261205_221442.csv"
+    ],
+    "raw_from_cmd": {
+      "offset": 628.57,
+      "scale": -3.1539,
+      "rms_deg": 0.65,
+      "backlash_deg": 0.84
+    }
+  },
+  "gripper": {
+    "pca_channel": 11,
+    "pot_index": 4,
+    "date": "2026-12-05",
+    "real_quantity": "fingertip gap in mm (inner faces of the fingertips)",
+    "cmd_limits": [
+      85,
+      180
+    ],
+    "cmd_closed": 85,
+    "cmd_jam": "below ~80 the fingers press into each other and stall",
+    "width_from_cmd": {
+      "model": "w_mm = W * sin((cmd - c0) * s)",
+      "W": 149.4,
+      "c0": 84.75,
+      "s_rad_per_deg": 0.014,
+      "rms_mm": 0.61
+    },
+    "cmd_from_width": "cmd = c0 + asin(w_mm / W) / s   (valid 0-145 mm)",
+    "raw_from_cmd": {
+      "offset": 627.8,
+      "scale": -3.154
+    },
+    "table_cmd_mm": [
+      [
+        80,
+        0
+      ],
+      [
+        85,
+        1
+      ],
+      [
+        88,
+        7
+      ],
+      [
+        95,
+        20
+      ],
+      [
+        100,
+        32
+      ],
+      [
+        120,
+        70
+      ],
+      [
+        140,
+        105
+      ],
+      [
+        160,
+        130
+      ],
+      [
+        180,
+        145
+      ]
+    ],
+    "grab_rule": "close until pot stops changing (contact), then hold there; never command below 85",
+    "data_files": [
+      "calibration/gripper_real_angles.csv"
+    ]
+  },
+  "base": {
+    "pca_channel": 15,
+    "pot_index": 0,
+    "status": "LD-1501MG dead (limp, pot reads 0 on any channel). Replacing with LD-3015MG (270 deg, same body): set actuation_range=270 on ch15, then calibrate."
+  }
+}
