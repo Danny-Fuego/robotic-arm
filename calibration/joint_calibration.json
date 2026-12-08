@@ -1,5 +1,16 @@
 {
   "_notes": "Real angles: shoulder = angle of upper arm from horizontal, forward. Pot raw = Arduino 10-bit (0-1023 on 5 V). Re-fit raw coefficients when switching to the ADS1115. Elbow real angle = bend relative to the upper arm (0 = forearm in line with upper arm, positive = bent back, negative = folded forward); measured with the upper arm vertical, elbow_rel = forearm_from_horizontal - 90. Wrist real angle = bend relative to the forearm (0 = in line, positive = bent back), measured with the forearm vertical. Wrist is mounted reversed, so its scale is positive.",
+  "links_mm": {
+    "h": 115,
+    "L1": 59,
+    "L2": 63.5,
+    "L3": 107.5,
+    "_notes": "Center to center. h = table top -> shoulder horn center (z=0 is the table). L1 shoulder->elbow pivot, L2 elbow->wrist pivot, L3 wrist pivot -> fingertip centerline. Shoulder sits directly above the base spin axis. Verified with FK on 3 poses, Dec 7 2026."
+  },
+  "servo_pulse_us": [
+    500,
+    2500
+  ],
   "shoulder": {
     "pca_channel": 14,
     "pot_index": 1,
