@@ -23,14 +23,19 @@ import argparse, time
 
 from calibrate_ads import JOINTS, RANGE, PotReader, Arm, StallError
 
-# ---- tuning knobs (start here) ----
-K = 0.5            # fraction of the error corrected each step
-MAX_STEP = 3.0     # deg: biggest single correction
-MAX_TRIM = 10.0    # deg: command may never sit more than this far from the target
-TOL = 1.0          # deg: close enough
-SETTLE_N = 3       # readings in a row inside TOL to call it done
-DT = 0.15          # s between corrections (lets the joint respond)
-TIMEOUT = 4.0      # s
+# ---- tuning knobs, per joint (start here) ----
+# K        fraction of the error corrected each step
+# MAX_STEP biggest single correction (deg)
+# MAX_TRIM command may never sit more than this far from the target (deg)
+# TOL      close enough (deg);  SETTLE_N readings in a row inside TOL = done
+# DT       seconds between corrections;  TIMEOUT seconds before giving up
+TUNING = {
+    "shoulder": dict(K=0.5, MAX_STEP=3.0, MAX_TRIM=10.0, TOL=1.0, SETTLE_N=3, DT=0.15, TIMEOUT=4.0),  # ~3 deg backlash: main beneficiary
+    "elbow":    dict(K=0.5, MAX_STEP=2.0, MAX_TRIM=5.0,  TOL=1.0, SETTLE_N=3, DT=0.15, TIMEOUT=4.0),  # weak joint: don't push hard near horizontal
+    "wrist":    dict(K=0.5, MAX_STEP=2.0, MAX_TRIM=5.0,  TOL=0.5, SETTLE_N=3, DT=0.15, TIMEOUT=3.0),  # already accurate: tighter TOL
+    "gripper":  dict(K=0.5, MAX_STEP=2.0, MAX_TRIM=5.0,  TOL=0.5, SETTLE_N=3, DT=0.15, TIMEOUT=3.0),  # positioning only, NOT for gripping
+    "base":     dict(K=0.3, MAX_STEP=2.0, MAX_TRIM=8.0,  TOL=1.0, SETTLE_N=3, DT=0.25, TIMEOUT=6.0),  # whole-arm inertia: gentler, slower
+}
 
 
 class DryKit:
@@ -46,8 +51,15 @@ class DryKit:
     def __init__(self): self.servo = [self._S(i) for i in range(16)]
 
 
-def closed_loop_move(arm, joint, target, verbose=True):
-    """Move one joint to `target` (command degrees) and correct until the pot agrees."""
+def closed_loop_move(arm, joint, target, verbose=True, gripping=False):
+    """Move one joint to `target` (command degrees) and correct until the pot agrees.
+    Gripper: closed loop is for positioning the OPEN gripper only. With an object in the
+    fingers the pot can never reach the target, so the loop would keep squeezing harder."""
+    if joint == "gripper" and gripping:
+        raise RuntimeError("Don't closed-loop the gripper onto an object; use the close-until-contact rule.")
+    T = TUNING[joint]
+    K, MAX_STEP, MAX_TRIM, TOL = T["K"], T["MAX_STEP"], T["MAX_TRIM"], T["TOL"]
+    SETTLE_N, DT, TIMEOUT = T["SETTLE_N"], T["DT"], T["TIMEOUT"]
     ch, _ = JOINTS[joint]
     if joint not in arm.fits:
         raise RuntimeError(f"{joint} has no volts_from_cmd fit yet - calibrate it first.")
@@ -55,7 +67,7 @@ def closed_loop_move(arm, joint, target, verbose=True):
 
     arm.move(ch, target)                         # 1. feedforward (ramped, stall-safe)
 
-    cmd, inside, t0, log = target, 0, time.time(), []
+    cmd, inside, t0, log, err = target, 0, time.time(), [], float("nan")
     while time.time() - t0 < TIMEOUT:
         time.sleep(DT)
         m = arm.measured_cmd(ch, n=10)           # 2. measure
