@@ -36,6 +36,9 @@ JOINTS = {
     "gripper":  (11, (0x48, 3)),
 }
 PULSE_MIN_US, PULSE_MAX_US = 500, 2500
+# actuation range per joint (deg). Base is the LD-3015MG (270 deg); the rest are 180 deg.
+RANGE = {"base": 270, "shoulder": 180, "elbow": 180, "wrist": 180, "gripper": 180}
+CH_RANGE = {JOINTS[j][0]: r for j, r in RANGE.items()}
 OUT_DIR = "calibration"
 
 I2C = busio.I2C(board.SCL, board.SDA)       # one bus object shared by PCA + both ADS
@@ -64,11 +67,11 @@ class Arm:
         self.pos = {}
         for ch, _ in JOINTS.values():
             self.kit.servo[ch].set_pulse_width_range(PULSE_MIN_US, PULSE_MAX_US)
-            self.kit.servo[ch].actuation_range = 180
+            self.kit.servo[ch].actuation_range = CH_RANGE[ch]
 
     def move(self, ch, target, step=1, dt=0.02):
         """Ramp slowly to target so a mounted joint never jumps."""
-        target = max(0, min(180, target))
+        target = max(0, min(CH_RANGE[ch], target))
         cur = self.pos.get(ch)
         if cur is None:
             self.kit.servo[ch].angle = target
@@ -104,7 +107,7 @@ def jog(arm, pots, joint, start):
             try: angle = float(cmd)
             except ValueError:
                 print("  ?"); continue
-        angle = max(0, min(180, angle))
+        angle = max(0, min(RANGE[joint], angle))
         arm.move(ch, angle)
 
 def sweep(arm, pots, joint, lo, hi, step, settle):
