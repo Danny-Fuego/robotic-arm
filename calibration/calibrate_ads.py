@@ -150,6 +150,19 @@ class Arm:
         self.kit.servo[ch].angle = target
         self.pos[ch] = target
 
+def wait_settled(pots, src, tol=0.002, timeout=3.0):
+    """Wait until the pot stops changing (joint has arrived), then return a clean reading."""
+    t0 = time.time()
+    last, _ = pots.read(src, n=5)
+    while time.time() - t0 < timeout:
+        time.sleep(0.1)
+        v, _ = pots.read(src, n=5)
+        if abs(v - last) < tol:
+            break
+        last = v
+    return pots.read(src, n=20)
+
+
 # ---------------- modes ----------------
 def jog(arm, pots, joint, start):
     ch, src = JOINTS[joint]
@@ -165,7 +178,7 @@ def jog(arm, pots, joint, start):
     else:
         arm.move(ch, angle)
     while True:
-        v, sd = pots.read(src)
+        v, sd = wait_settled(pots, src)
         print(f"  cmd {angle:6.1f} deg   pot {v:.4f} V  (sd {sd*1000:.1f} mV)")
         cmd = input("> ").strip()
         if cmd == "q":
