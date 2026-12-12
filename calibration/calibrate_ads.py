@@ -13,7 +13,7 @@ Examples
   python3 calibrate_ads.py sweep --joint elbow --min 30 --max 150
   python3 calibrate_ads.py real  --joint elbow
 """
-import argparse, csv, os, time
+import argparse, csv, json, os, time
 
 import board, busio
 import numpy as np
@@ -61,38 +61,109 @@ class PotReader:
         return float(np.mean(vals)), float(np.std(vals))
 
 # ---------------- servo control ----------------
+CAL_FILE = os.path.join(OUT_DIR, "joint_calibration.json")
+STEP_DEG, STEP_DT = 1, 0.03          # ramp speed: 1 deg every 30 ms (~33 deg/s)
+STALL_DEG, STALL_S = 8.0, 0.6        # stall = lagging the command by >8 deg for >0.6 s
+
+
+class StallError(Exception):
+    pass
+
+
+def load_fits(path=CAL_FILE):
+    """volts = offset + scale * cmd_deg, per joint, from joint_calibration.json."""
+    fits = {}
+    try:
+        d = json.load(open(path))
+        for j in JOINTS:
+            f = d.get(j, {}).get("volts_from_cmd")
+            if f:
+                fits[j] = (f["offset"], f["scale"])
+    except (OSError, ValueError) as e:
+        print(f"  (no calibration fits loaded: {e})")
+    return fits
+
+
 class Arm:
-    def __init__(self, i2c=I2C):
+    """Never jumps: the first move of each joint starts from where the pot says it IS,
+    every move is ramped, and a move stops if the joint stops following (stall)."""
+
+    def __init__(self, pots, i2c=I2C):
         self.kit = ServoKit(channels=16, i2c=i2c)
-        self.pos = {}
+        self.pots = pots
+        self.fits = load_fits()
+        self.pos = {}                      # last commanded angle per channel
+        self.name = {ch: j for j, (ch, _) in JOINTS.items()}
         for ch, _ in JOINTS.values():
             self.kit.servo[ch].set_pulse_width_range(PULSE_MIN_US, PULSE_MAX_US)
             self.kit.servo[ch].actuation_range = CH_RANGE[ch]
 
-    def move(self, ch, target, step=1, dt=0.02):
-        """Ramp slowly to target so a mounted joint never jumps."""
+    def measured_cmd(self, ch, n=5):
+        """Where the joint actually is, in command degrees (None if no fit)."""
+        j = self.name[ch]
+        if j not in self.fits:
+            return None
+        off, sc = self.fits[j]
+        v, _ = self.pots.read(JOINTS[j][1], n=n)
+        return (v - off) / sc
+
+    def move(self, ch, target, step=STEP_DEG, dt=STEP_DT):
         target = max(0, min(CH_RANGE[ch], target))
         cur = self.pos.get(ch)
         if cur is None:
-            self.kit.servo[ch].angle = target
-            self.pos[ch] = target
-            time.sleep(0.8)
-            return
+            cur = self.measured_cmd(ch)
+            if cur is None:
+                ans = input(f"  {self.name[ch]} has no pot fit yet, so its position is unknown and the "
+                            f"first move would JUMP to {target:.0f}. Type 'jump' to allow: ").strip()
+                if ans != "jump":
+                    raise KeyboardInterrupt
+                self.kit.servo[ch].angle = target
+                self.pos[ch] = target
+                time.sleep(1.0)
+                return
+            cur = max(0, min(CH_RANGE[ch], cur))
+            self.kit.servo[ch].angle = cur      # hold where it already is: no jump
+            self.pos[ch] = cur
         direction = 1 if target > cur else -1
-        for a in range(int(cur), int(target), direction * step):
+        lag_since = None
+        a = cur
+        while (target - a) * direction > 0:
+            a = a + direction * step
+            if (target - a) * direction < 0:
+                a = target
             self.kit.servo[ch].angle = a
+            self.pos[ch] = a
             time.sleep(dt)
+            m = self.measured_cmd(ch, n=2)
+            if m is None:
+                continue
+            if abs(m - a) > STALL_DEG:
+                lag_since = lag_since or time.time()
+                if time.time() - lag_since > STALL_S:
+                    hold = max(0, min(CH_RANGE[ch], m))
+                    self.kit.servo[ch].angle = hold     # stop pushing: hold where it got to
+                    self.pos[ch] = hold
+                    raise StallError(f"{self.name[ch]} STALLED: commanded {a:.0f}, actually at {m:.0f}. "
+                                     f"Stopped and holding at {hold:.0f}. Check load/power before retrying.")
+            else:
+                lag_since = None
         self.kit.servo[ch].angle = target
         self.pos[ch] = target
 
 # ---------------- modes ----------------
 def jog(arm, pots, joint, start):
     ch, src = JOINTS[joint]
-    angle = start
+    m = arm.measured_cmd(ch)
+    angle = start if start is not None else (round(m) if m is not None else 90)
     print(f"\nJOG {joint} (PCA ch {ch}, ADS {hex(src[0])} A{src[1]}).  "
           "Commands: + / - (5 deg), ++ / -- (1 deg), number = go to angle, q = quit")
-    print("Find the SAFE min and max where nothing collides. Write them down.\n")
-    arm.move(ch, angle)
+    print("Find the SAFE min and max where nothing collides. Write them down.")
+    if m is not None:
+        print(f"  {joint} is at about cmd {m:.0f} right now. Nothing moves until you type a command.\n")
+        if start is not None:
+            arm.move(ch, angle)
+    else:
+        arm.move(ch, angle)
     while True:
         v, sd = pots.read(src)
         print(f"  cmd {angle:6.1f} deg   pot {v:.4f} V  (sd {sd*1000:.1f} mV)")
@@ -108,7 +179,11 @@ def jog(arm, pots, joint, start):
             except ValueError:
                 print("  ?"); continue
         angle = max(0, min(RANGE[joint], angle))
-        arm.move(ch, angle)
+        try:
+            arm.move(ch, angle)
+        except StallError as e:
+            print("  !!", e)
+            angle = arm.pos[ch]
 
 def sweep(arm, pots, joint, lo, hi, step, settle):
     ch, src = JOINTS[joint]
@@ -179,17 +254,19 @@ def main():
     p.add_argument("--max", type=float, default=120)
     p.add_argument("--step", type=float, default=5)
     p.add_argument("--settle", type=float, default=0.6)
-    p.add_argument("--start", type=float, default=90)
+    p.add_argument("--start", type=float, default=None)
     a = p.parse_args()
 
     pots = PotReader()
-    arm = Arm()
+    arm = Arm(pots)
     try:
         if a.mode == "jog":   jog(arm, pots, a.joint, a.start)
         if a.mode == "sweep": sweep(arm, pots, a.joint, a.min, a.max, a.step, a.settle)
         if a.mode == "real":  real(arm, pots, a.joint)
     except KeyboardInterrupt:
         print("\naborted")
+    except StallError as e:
+        print("\n!!", e)
 
 if __name__ == "__main__":
     main()
