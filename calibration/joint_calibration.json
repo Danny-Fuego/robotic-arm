@@ -1,5 +1,5 @@
 {
-  "_notes": "Real angles: shoulder = angle of upper arm from horizontal, forward. Pot raw = Arduino 10-bit (0-1023 on 5 V). Re-fit raw coefficients when switching to the ADS1115. Elbow real angle = bend relative to the upper arm (0 = forearm in line with upper arm, positive = bent back, negative = folded forward); measured with the upper arm vertical, elbow_rel = forearm_from_horizontal - 90. Wrist real angle = bend relative to the forearm (0 = in line, positive = bent back), measured with the forearm vertical. Wrist is mounted reversed, so its scale is positive.",
+  "_notes": "Real angles: shoulder = angle of upper arm from horizontal, forward. Pot readings now come from ADS1115s in volts (volts_from_cmd); old Arduino raw fits kept for reference only. Elbow real angle = bend relative to the upper arm (0 = forearm in line with upper arm, positive = bent back, negative = folded forward); measured with the upper arm vertical, elbow_rel = forearm_from_horizontal - 90. Wrist real angle = bend relative to the forearm (0 = in line, positive = bent back), measured with the forearm vertical. Wrist is mounted reversed, so its scale is positive.",
   "links_mm": {
     "h": 115,
     "L1": 59,
@@ -45,9 +45,19 @@
       "calibration/shoulder_real_angles.csv",
       "calibration/shoulder_sweep_20261205_161059.csv",
       "calibration/shoulder_sweep_20261205_161418.csv",
-      "calibration/shoulder_sweep_20261205_163737.csv"
+      "calibration/shoulder_sweep_20261205_163737.csv",
+      "calibration/shoulder_ads_sweep_20261210_204422.csv"
     ],
-    "cmd_horizontal": 126.1
+    "cmd_horizontal": 126.1,
+    "ads_input": "0x48 A0",
+    "volts_from_cmd": {
+      "offset": 0.7102,
+      "scale": 0.009673,
+      "rms_deg": 1.61,
+      "worst_deg": 2.64,
+      "backlash_deg": 2.91
+    },
+    "ads_date": "2026-12-10/12"
   },
   "elbow": {
     "pca_channel": 13,
@@ -83,8 +93,18 @@
     "notes": "Catches on itself just past 170.",
     "data_files": [
       "calibration/elbow_real_angles.csv",
-      "calibration/elbow_sweep_20261205_205051.csv"
-    ]
+      "calibration/elbow_sweep_20261205_205051.csv",
+      "calibration/elbow_ads_sweep_20261212_004701.csv"
+    ],
+    "ads_input": "0x48 A1",
+    "volts_from_cmd": {
+      "offset": 3.0538,
+      "scale": -0.01539,
+      "rms_deg": 0.79,
+      "worst_deg": 1.85,
+      "backlash_deg": 0.8
+    },
+    "ads_date": "2026-12-10/12"
   },
   "wrist": {
     "pca_channel": 12,
@@ -115,14 +135,24 @@
     "notes": "Gripper servo hits the forearm below 20. Pot noisier (sd ~2-3 raw) while holding after upward moves.",
     "data_files": [
       "calibration/wrist_real_angles.csv",
-      "calibration/wrist_sweep_20261205_221442.csv"
+      "calibration/wrist_sweep_20261205_221442.csv",
+      "calibration/wrist_ads_sweep_20261211_221615.csv"
     ],
     "raw_from_cmd": {
       "offset": 628.57,
       "scale": -3.1539,
       "rms_deg": 0.65,
       "backlash_deg": 0.84
-    }
+    },
+    "ads_input": "0x48 A2",
+    "volts_from_cmd": {
+      "offset": 3.065,
+      "scale": -0.015284,
+      "rms_deg": 0.41,
+      "worst_deg": 0.96,
+      "backlash_deg": 0.5
+    },
+    "ads_date": "2026-12-10/12"
   },
   "gripper": {
     "pca_channel": 11,
@@ -187,12 +217,29 @@
     ],
     "grab_rule": "close until pot stops changing (contact), then hold there; never command below 85",
     "data_files": [
-      "calibration/gripper_real_angles.csv"
-    ]
+      "calibration/gripper_real_angles.csv",
+      "calibration/gripper_ads_sweep_20261211_221850.csv"
+    ],
+    "ads_input": "0x48 A3",
+    "volts_from_cmd": {
+      "offset": 3.0444,
+      "scale": -0.015165,
+      "rms_deg": 0.31,
+      "worst_deg": 0.69,
+      "backlash_deg": 0.29
+    },
+    "ads_date": "2026-12-10/12"
   },
   "base": {
     "pca_channel": 15,
     "pot_index": 0,
-    "status": "LD-1501MG dead (limp, pot reads 0 on any channel). Replacing with LD-3015MG (270 deg, same body): set actuation_range=270 on ch15, then calibrate."
-  }
+    "status": "LD-1501MG dead (limp, pot reads 0 on any channel). Replacing with LD-3015MG (270 deg, same body): set actuation_range=270 on ch15, then calibrate.",
+    "ads_input": "0x49 A0"
+  },
+  "pot_sensing": {
+    "adc": "2x ADS1115 on I2C bus 7 (0x48 shoulder/elbow/wrist/gripper on A0-A3, 0x49 A0 base); gain 1 (+/-4.096 V), 860 SPS, single-ended",
+    "supply_independent": "Bench test Dec 10 2026 (8.3/7.8/7.4 V): pot volts identical within ~2 mV, so the servos regulate their pots internally; no battery-voltage correction needed.",
+    "_notes": "Raw Arduino-count fits (raw_from_cmd, real_from_raw) are obsolete; use volts_from_cmd. real_from_cmd is unchanged (it does not depend on the sensor)."
+  },
+  "power_notes": "Dec 12 2026: the PCA9685 screw-terminal input part (reverse-polarity protection) is damaged; under elbow stall current the servo rail sagged 7.9 -> 5.8 V (elbow stuttered, gripper twitched). Feeding V+/GND through header pins bypasses it. Replace the board or bridge the part; no reverse-polarity protection on that path."
 }
