@@ -5,7 +5,7 @@ Run from the repo root:
   python3 kinematics/ik.py <x> <y> <z>                 # solve, check with FK, move
   python3 kinematics/ik.py <x> <y> <z> --pitch -90     # force the gripper angle
   python3 kinematics/ik.py <x> <y> <z> --dry           # solve and check only, no hardware
-  python3 kinematics/ik.py <x> <y> <z> --open          # skip the closed-loop correction
+  python3 kinematics/ik.py <x> <y> <z> --open          # skip the closed-loop correction (shoulder)
 
 Frame (same as fk_test.py, mm): origin under the base axis, at the level of the arm's
   base plate (the plate sits on ~10 mm standoffs, so the TABLETOP is at z = -10).
@@ -74,12 +74,15 @@ def ik(x, y, z, pitch="auto"):
     return None, None
 
 
-SMALL_MOVE_DEG = 2.0   # moves smaller than this skip closed loop: on tiny moves it chases pot noise and shakes
+# Closed loop only where it earns its keep. compare tests (Dec 16): shoulder 2.0 -> 0.55 deg (backlash);
+# base, elbow, wrist already within ~0.5 deg open loop, and the wrist's noisy pot made its loop shake.
+CLOSED_JOINTS = {"shoulder"}
 
 
 def move(cmds, closed=True):
     """Stall-safe, no-jump moves. closed=True: each joint finishes with the pot-feedback
-    loop from control/closed_loop.py, which takes out gear backlash (~1.5 deg on the shoulder)."""
+    loop from control/closed_loop.py on the joints in CLOSED_JOINTS (takes out the shoulder's
+    gear backlash); the rest move open loop."""
     sys.path[:0] = [ROOT, os.path.join(ROOT, "calibration"), os.path.join(ROOT, "control")]
     os.chdir(ROOT)
     from calibrate_ads import JOINTS, PotReader, Arm, StallError
@@ -87,17 +90,13 @@ def move(cmds, closed=True):
     try:
         for j in ARM_JOINTS:
             ch = JOINTS[j][0]
-            now = arm.measured_cmd(ch, n=10)
-            if closed and now is not None and abs(cmds[j] - now) < SMALL_MOVE_DEG:
-                print(f"  {j}: only {abs(cmds[j] - now):.1f} deg to go, open loop (closed loop shakes on tiny moves)")
-                arm.move(ch, cmds[j])
-            elif closed:
+            if closed and j in CLOSED_JOINTS:
                 from closed_loop import closed_loop_move
                 r = closed_loop_move(arm, j, cmds[j], verbose=False)
                 if not r["ok"]:
                     print(f"  ({j}: closed loop timed out, error {r['final_err']:+.2f} deg)")
             else:
-                arm.move(JOINTS[j][0], cmds[j])
+                arm.move(ch, cmds[j])
     except StallError as e:
         sys.exit(f"\n{e}")
     print("\n  pot check (where each joint really ended up):")
