@@ -31,6 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAL = json.load(open(os.path.join(ROOT, "calibration", "joint_calibration.json")))
 LINKS = CAL["links_mm"]
 h, L1, L2, L3 = LINKS["h"], LINKS["L1"], LINKS["L2"], LINKS["L3"]
+G = LINKS.get("G", 0)   # gripper middle sits G mm to the side of the wrist pivot line
 ARM_JOINTS = ("base", "shoulder", "elbow", "wrist")
 
 
@@ -50,8 +51,9 @@ def fk(base, shoulder, elbow, wrist):
     a1 = math.radians(shoulder)
     a2 = math.radians(shoulder + elbow)
     a3 = math.radians(shoulder + elbow + wrist)
-    r = L1 * math.cos(a1) + L2 * math.cos(a2) + L3 * math.cos(a3)
-    z = h + L1 * math.sin(a1) + L2 * math.sin(a2) + L3 * math.sin(a3)
+    # along the gripper by L3, then sideways by G (perpendicular, in the arm's plane)
+    r = L1 * math.cos(a1) + L2 * math.cos(a2) + L3 * math.cos(a3) - G * math.sin(a3)
+    z = h + L1 * math.sin(a1) + L2 * math.sin(a2) + L3 * math.sin(a3) + G * math.cos(a3)
     yaw = math.radians(base)
     return r * math.cos(yaw), r * math.sin(yaw), z, r
 

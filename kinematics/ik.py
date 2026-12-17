@@ -19,7 +19,7 @@ pitch = gripper angle from horizontal, in the arm's plane:
 
 How it solves (closed form, no iteration):
   1. base   : yaw = atan2(y, x), reach r = sqrt(x^2 + y^2)  -> 3D becomes the 2D (r, z) plane
-  2. wrist  : step back L3 from the fingertip along the pitch -> wrist pivot (rw, zw)
+  2. wrist  : step back L3 along the pitch and G sideways from the fingertip -> wrist pivot (rw, zw)
   3. elbow  : law of cosines on the triangle shoulder-elbow-wrist (two answers: elbow up/down)
   4. shoulder: angle to the wrist point minus the triangle's inner angle
   5. wrist  : whatever is left so the gripper ends at the pitch: wrist = pitch - shoulder - elbow
@@ -27,7 +27,7 @@ How it solves (closed form, no iteration):
 import math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fk_test import CAL, ARM_JOINTS, fk, cmd_from_real, real_from_cmd, plan, h, L1, L2, L3, ROOT
+from fk_test import CAL, ARM_JOINTS, fk, cmd_from_real, real_from_cmd, plan, h, L1, L2, L3, G, ROOT
 
 
 def solve(x, y, z, pitch):
@@ -37,8 +37,8 @@ def solve(x, y, z, pitch):
     r = math.hypot(x, y)
     # 2. wrist pivot, in the arm plane, relative to the shoulder pivot
     p = math.radians(pitch)
-    rw = r - L3 * math.cos(p)
-    zw = (z - h) - L3 * math.sin(p)
+    rw = r - L3 * math.cos(p) + G * math.sin(p)          # undo the sideways offset G too
+    zw = (z - h) - L3 * math.sin(p) - G * math.cos(p)
     # 3. elbow, law of cosines
     D = (rw**2 + zw**2 - L1**2 - L2**2) / (2 * L1 * L2)
     if abs(D) > 1.01:
