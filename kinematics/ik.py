@@ -74,6 +74,9 @@ def ik(x, y, z, pitch="auto"):
     return None, None
 
 
+SMALL_MOVE_DEG = 2.0   # moves smaller than this skip closed loop: on tiny moves it chases pot noise and shakes
+
+
 def move(cmds, closed=True):
     """Stall-safe, no-jump moves. closed=True: each joint finishes with the pot-feedback
     loop from control/closed_loop.py, which takes out gear backlash (~1.5 deg on the shoulder)."""
@@ -83,7 +86,12 @@ def move(cmds, closed=True):
     arm = Arm(PotReader())
     try:
         for j in ARM_JOINTS:
-            if closed:
+            ch = JOINTS[j][0]
+            now = arm.measured_cmd(ch, n=10)
+            if closed and now is not None and abs(cmds[j] - now) < SMALL_MOVE_DEG:
+                print(f"  {j}: only {abs(cmds[j] - now):.1f} deg to go, open loop (closed loop shakes on tiny moves)")
+                arm.move(ch, cmds[j])
+            elif closed:
                 from closed_loop import closed_loop_move
                 r = closed_loop_move(arm, j, cmds[j], verbose=False)
                 if not r["ok"]:
