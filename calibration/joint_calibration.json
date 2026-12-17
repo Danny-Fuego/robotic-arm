@@ -62,49 +62,37 @@
   "elbow": {
     "pca_channel": 13,
     "pot_index": 2,
-    "date": "2026-12-05",
+    "date": "2026-12-16",
     "cmd_limits": [
       0,
-      170
+      180
     ],
-    "cmd_inline": 23.4,
+    "cmd_inline": 45.9,
     "real_from_cmd": {
-      "offset": 21.76,
-      "scale": -0.9286,
-      "rms_deg": 0.64,
-      "worst_deg": 1.19,
+      "offset": 43.94,
+      "scale": -0.9581,
+      "rms_deg": 0.57,
+      "worst_deg": 1.22,
       "points": 11
     },
-    "real_from_raw": {
-      "offset": -163.03,
-      "scale": 0.2946,
-      "rms_deg": 0.8
-    },
-    "raw_from_cmd": {
-      "offset": 628.43,
-      "scale": -3.1873,
-      "rms_deg": 0.93,
-      "backlash_deg": 1.19
-    },
     "real_range_deg": [
-      22,
-      -136
+      44,
+      -128
     ],
-    "notes": "Catches on itself just past 170.",
+    "notes": "Replacement LFD-01M (Dec 14 2026). No catching across 0-180.",
     "data_files": [
-      "calibration/elbow_real_angles.csv",
-      "calibration/elbow_sweep_20261205_205051.csv",
-      "calibration/elbow_ads_sweep_20261212_004701.csv"
+      "calibration/elbow_ads_sweep_20261216_171201.csv",
+      "calibration/elbow_ads_real_angles.csv"
     ],
     "ads_input": "0x48 A1",
+    "ads_date": "2026-12-16",
     "volts_from_cmd": {
-      "offset": 3.0538,
-      "scale": -0.01539,
-      "rms_deg": 0.79,
-      "worst_deg": 1.85,
-      "backlash_deg": 0.8
-    },
-    "ads_date": "2026-12-10/12"
+      "offset": 3.0561,
+      "scale": -0.015297,
+      "rms_deg": 0.48,
+      "worst_deg": 1.19,
+      "backlash_deg": 0.47
+    }
   },
   "wrist": {
     "pca_channel": 12,
@@ -233,8 +221,37 @@
   "base": {
     "pca_channel": 15,
     "pot_index": 0,
-    "status": "LD-1501MG dead (limp, pot reads 0 on any channel). Replacing with LD-3015MG (270 deg, same body): set actuation_range=270 on ch15, then calibrate.",
-    "ads_input": "0x49 A0"
+    "ads_input": "0x49 A0",
+    "date": "2026-12-16",
+    "cmd_limits": [
+      0,
+      270
+    ],
+    "cmd_forward": 135,
+    "real_from_cmd": {
+      "offset": -135.0,
+      "scale": 1.0,
+      "rms_deg": 0.0,
+      "points": 7,
+      "note": "Yaw from forward, + = CCW (left) seen from above. Measured with protractor."
+    },
+    "real_range_deg": [
+      -135,
+      135
+    ],
+    "ads_date": "2026-12-16",
+    "volts_from_cmd": {
+      "offset": 0.2085,
+      "scale": 0.010161,
+      "rms_deg": 0.64,
+      "worst_deg": 1.49,
+      "backlash_deg": 0.93
+    },
+    "data_files": [
+      "calibration/base_ads_sweep_20261216_175339.csv",
+      "calibration/base_ads_real_angles.csv"
+    ],
+    "notes": "LD-3015MG replacement (270 deg). Full 0-270 linear, no wire limits."
   },
   "pot_sensing": {
     "adc": "2x ADS1115 on I2C bus 7 (0x48 shoulder/elbow/wrist/gripper on A0-A3, 0x49 A0 base); gain 1 (+/-4.096 V), 860 SPS, single-ended",

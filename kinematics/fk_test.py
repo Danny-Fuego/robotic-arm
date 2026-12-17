@@ -1,61 +1,100 @@
-"""Forward-kinematics test for the miniArm (shoulder, elbow, wrist).
+#!/usr/bin/env python3
+"""Forward-kinematics test for the miniArm: base, shoulder, elbow, wrist.
 
-Usage:  python3 fk_test.py <shoulder_deg> <elbow_bend_deg> <wrist_bend_deg>
-Moves the arm to those real angles (via the calibration fits) and prints the
-predicted fingertip position. Measure with a ruler to check the model.
+Run from the repo root (the folder that has calibration/):
+  python3 kinematics/fk_test.py <base> <shoulder> <elbow> <wrist>          # move + predict
+  python3 kinematics/fk_test.py <base> <shoulder> <elbow> <wrist> --dry    # predict only, no hardware
+  (3 numbers = shoulder elbow wrist, base stays forward at 0)
 
-Frame: z = height above the table, r = horizontal distance from the shoulder
-pivot, both to the fingertip centerline (middle of the gripper's thickness).
+Real angles (same conventions as calibration/joint_calibration.json):
+  base      yaw from forward, + = left (counter-clockwise seen from above)
+  shoulder  upper arm from horizontal, 90 = straight up
+  elbow     bend relative to the upper arm, 0 = in line, + = bent back
+  wrist     bend relative to the forearm,   0 = in line, + = bent back
 
-Verified Dec 7 2026:
+Frame (mm): origin on the table directly under the base axis.
+  x = forward, y = left, z = up.  Point = fingertip centerline.
+
+Every number comes from joint_calibration.json, so recalibrating a joint
+never means editing this file again.
+
+Planar model verified Dec 7 2026 (base forward):
   90   0   0  -> r 0,   z 345  (matched)
   90 -90   0  -> r 171, z 174  (matched)
   45   0 -45  -> r 194, z 202  (measured z 198, ~4 mm sag/backlash)
 """
-import math, time, sys
-import board, busio
-from adafruit_servokit import ServoKit
+import json, math, os, sys
 
-kit = ServoKit(channels=16, i2c=busio.I2C(board.SCL, board.SDA))
-for ch in (12, 13, 14):
-    kit.servo[ch].set_pulse_width_range(500, 2500)   # Hiwonder servos use 500-2500 us
-    kit.servo[ch].actuation_range = 180
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CAL = json.load(open(os.path.join(ROOT, "calibration", "joint_calibration.json")))
+LINKS = CAL["links_mm"]
+h, L1, L2, L3 = LINKS["h"], LINKS["L1"], LINKS["L2"], LINKS["L3"]
+ARM_JOINTS = ("base", "shoulder", "elbow", "wrist")
 
-CH = {"shoulder": 14, "elbow": 13, "wrist": 12}
 
-# Link lengths in mm, center to center (see calibration/joint_calibration.json)
-h, L1, L2, L3 = 115, 59, 63.5, 107.5   # h = table top -> shoulder horn center
-
-# real angle -> servo command (inverted from the calibration fits)
 def cmd_from_real(joint, deg):
-    if joint == "shoulder": return (120.26 - deg) / 0.9536
-    if joint == "elbow":    return (21.76 - deg) / 0.9286
-    if joint == "wrist":    return (deg + 147.94) / 0.9908
+    """Real angle -> servo command, by inverting real = offset + scale * cmd."""
+    f = CAL[joint]["real_from_cmd"]
+    return (deg - f["offset"]) / f["scale"]
 
-LIMITS = {"shoulder": (0, 160), "elbow": (0, 170), "wrist": (25, 180)}
 
-def fk(t1, t2, t3):
-    """Real joint angles (deg) -> fingertip (r, z) in mm."""
-    a1, a2, a3 = map(math.radians, (t1, t1 + t2, t1 + t2 + t3))
-    r = L1*math.cos(a1) + L2*math.cos(a2) + L3*math.cos(a3)
-    z = h + L1*math.sin(a1) + L2*math.sin(a2) + L3*math.sin(a3)
-    return r, z
+def real_from_cmd(joint, cmd):
+    f = CAL[joint]["real_from_cmd"]
+    return f["offset"] + f["scale"] * cmd
 
-def move_slow(joint, target, step=2, dt=0.03):
-    lo, hi = LIMITS[joint]
-    target = max(lo, min(hi, target))
-    s = kit.servo[CH[joint]]
-    cur = s.angle if s.angle is not None else target
-    while abs(target - cur) > step:
-        cur += step if target > cur else -step
-        s.angle = cur; time.sleep(dt)
-    s.angle = target
+
+def fk(base, shoulder, elbow, wrist):
+    """Real joint angles (deg) -> fingertip (x, y, z) in mm, plus r (reach from the axis)."""
+    a1 = math.radians(shoulder)
+    a2 = math.radians(shoulder + elbow)
+    a3 = math.radians(shoulder + elbow + wrist)
+    r = L1 * math.cos(a1) + L2 * math.cos(a2) + L3 * math.cos(a3)
+    z = h + L1 * math.sin(a1) + L2 * math.sin(a2) + L3 * math.sin(a3)
+    yaw = math.radians(base)
+    return r * math.cos(yaw), r * math.sin(yaw), z, r
+
+
+def plan(angles):
+    """Convert real angles to commands and refuse anything outside the joint's limits."""
+    cmds = {}
+    for j, deg in zip(ARM_JOINTS, angles):
+        c = cmd_from_real(j, deg)
+        lo, hi = CAL[j]["cmd_limits"]
+        flag = "" if lo <= c <= hi else f"   <-- OUTSIDE limits {lo}-{hi}"
+        print(f"  {j:8s} real {deg:+7.1f} deg -> cmd {c:6.1f}{flag}")
+        if flag:
+            sys.exit(f"\n{j} can't reach {deg} deg. Nothing moved.")
+        cmds[j] = c
+    return cmds
+
 
 if __name__ == "__main__":
-    t1, t2, t3 = map(float, sys.argv[1:4])
-    for j, t in (("shoulder", t1), ("elbow", t2), ("wrist", t3)):
-        c = cmd_from_real(j, t)
-        print(f"{j}: real {t:+.1f} deg -> cmd {c:.1f}")
-        move_slow(j, c)
-    r, z = fk(t1, t2, t3)
-    print(f"\nPREDICTED tip: r = {r:.1f} mm, z = {z:.1f} mm")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    dry = "--dry" in sys.argv
+    nums = list(map(float, args))
+    if len(nums) == 3:
+        nums = [0.0] + nums
+    if len(nums) != 4:
+        sys.exit(__doc__)
+
+    cmds = plan(nums)
+    x, y, z, r = fk(*nums)
+
+    if not dry:
+        # reuse the stall-safe, no-jump Arm from calibrate_ads.py
+        sys.path[:0] = [ROOT, os.path.join(ROOT, "calibration")]
+        os.chdir(ROOT)
+        from calibrate_ads import JOINTS, PotReader, Arm, StallError
+        arm = Arm(PotReader())
+        try:
+            for j in ARM_JOINTS:                  # base first, then out along the arm
+                arm.move(JOINTS[j][0], cmds[j])
+        except StallError as e:
+            sys.exit(f"\n{e}")
+        print("\n  pot check (where each joint really ended up):")
+        for j in ARM_JOINTS:
+            m = arm.measured_cmd(JOINTS[j][0], n=10)
+            print(f"  {j:8s} cmd {cmds[j]:6.1f}  pot says {m:6.1f}  "
+                  f"(real {real_from_cmd(j, m):+6.1f} deg)")
+
+    print(f"\nPREDICTED tip: x = {x:6.1f}  y = {y:6.1f}  z = {z:6.1f} mm   (reach r = {r:.1f})")
