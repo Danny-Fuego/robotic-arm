@@ -5,7 +5,7 @@
     "L1": 59,
     "L2": 63.5,
     "L3": 107.5,
-    "_notes": "Center to center. h = table top -> shoulder horn center (z=0 is the table). L1 shoulder->elbow pivot, L2 elbow->wrist pivot, L3 wrist pivot -> fingertip centerline. Shoulder sits directly above the base spin axis. Verified with FK on 3 poses, Dec 7 2026."
+    "_notes": "Center to center. h = top of the arm's base plate -> shoulder horn center (z=0 is the base plate, which sits on ~10 mm standoffs: tabletop is z = -10). L1 shoulder->elbow pivot, L2 elbow->wrist pivot, L3 wrist pivot -> fingertip centerline. Shoulder sits directly above the base spin axis. Verified with FK on 3 poses, Dec 7 2026."
   },
   "servo_pulse_us": [
     500,

@@ -12,8 +12,10 @@ Real angles (same conventions as calibration/joint_calibration.json):
   elbow     bend relative to the upper arm, 0 = in line, + = bent back
   wrist     bend relative to the forearm,   0 = in line, + = bent back
 
-Frame (mm): origin on the table directly under the base axis.
-  x = forward, y = left, z = up.  Point = fingertip centerline.
+Frame (mm): origin directly under the base axis, at the level of the arm's base plate
+  (NOT the tabletop: the plate sits on ~10 mm standoffs, so the tabletop is z = -10).
+  x = forward, y = left, z = up.  Point = fingertip centerline (middle of the gripper's
+  thickness, between its two layers).
 
 Every number comes from joint_calibration.json, so recalibrating a joint
 never means editing this file again.

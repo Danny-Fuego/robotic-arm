@@ -5,9 +5,12 @@ Run from the repo root:
   python3 kinematics/ik.py <x> <y> <z>                 # solve, check with FK, move
   python3 kinematics/ik.py <x> <y> <z> --pitch -90     # force the gripper angle
   python3 kinematics/ik.py <x> <y> <z> --dry           # solve and check only, no hardware
+  python3 kinematics/ik.py <x> <y> <z> --open          # skip the closed-loop correction
 
-Frame (same as fk_test.py, mm): origin on the table under the base axis,
-  x = forward, y = left, z = up.  Target = fingertip centerline.
+Frame (same as fk_test.py, mm): origin under the base axis, at the level of the arm's
+  base plate (the plate sits on ~10 mm standoffs, so the TABLETOP is at z = -10).
+  x = forward, y = left, z = up.  Target = fingertip centerline (middle of the gripper's
+  thickness, between its two layers).
 
 pitch = gripper angle from horizontal, in the arm's plane:
   0 = pointing straight out, -90 = pointing straight down, +90 = straight up.
@@ -71,15 +74,22 @@ def ik(x, y, z, pitch="auto"):
     return None, None
 
 
-def move(cmds):
-    """Same stall-safe, no-jump moves as fk_test.py."""
-    sys.path[:0] = [ROOT, os.path.join(ROOT, "calibration")]
+def move(cmds, closed=True):
+    """Stall-safe, no-jump moves. closed=True: each joint finishes with the pot-feedback
+    loop from control/closed_loop.py, which takes out gear backlash (~1.5 deg on the shoulder)."""
+    sys.path[:0] = [ROOT, os.path.join(ROOT, "calibration"), os.path.join(ROOT, "control")]
     os.chdir(ROOT)
     from calibrate_ads import JOINTS, PotReader, Arm, StallError
     arm = Arm(PotReader())
     try:
         for j in ARM_JOINTS:
-            arm.move(JOINTS[j][0], cmds[j])
+            if closed:
+                from closed_loop import closed_loop_move
+                r = closed_loop_move(arm, j, cmds[j], verbose=False)
+                if not r["ok"]:
+                    print(f"  ({j}: closed loop timed out, error {r['final_err']:+.2f} deg)")
+            else:
+                arm.move(JOINTS[j][0], cmds[j])
     except StallError as e:
         sys.exit(f"\n{e}")
     print("\n  pot check (where each joint really ended up):")
@@ -113,4 +123,4 @@ if __name__ == "__main__":
     print(f"\nFK check: x {fx:.1f}  y {fy:.1f}  z {fz:.1f}   (error {err:.2f} mm)")
 
     if not dry:
-        move(cmds)
+        move(cmds, closed="--open" not in sys.argv)
