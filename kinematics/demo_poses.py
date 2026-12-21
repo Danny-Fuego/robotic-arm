@@ -76,6 +76,10 @@ def run(plan):
         arm.move(ch["wrist"], 149.3)
         cur["wrist"] = 149.3
     for j in ARM_JOINTS:
+        rng = arm.kit.servo[ch[j]].actuation_range
+        if cur[j] is None or not 0 <= cur[j] <= rng:
+            print(f"  {j}: pot reads {cur[j]} (outside 0-{rng}); is the servo power on? clamping")
+            cur[j] = min(max(cur[j] if cur[j] is not None else rng / 2, 0), rng)
         arm.kit.servo[ch[j]].angle = cur[j]
 
     steps = max(1, int(MOVE_S / 0.03))
