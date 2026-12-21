@@ -9,7 +9,7 @@ Speech side (what Whisper / wake-word models want):
 
 This file converts between the two. It pipes through arecord/aplay, so nothing extra to install.
 
-Test:  python3 audio/audio_io.py      (records 3 s, saves ~/mic16k.wav, plays it back)
+Test:  python3 audio/audio_io.py      (records 3 s, turns it up, saves ~/mic16k.wav, plays it back)
 """
 import os
 import subprocess
@@ -108,6 +108,17 @@ def save_wav(path, audio, rate=SPEECH_RATE):
         w.writeframes(pcm.tobytes())
 
 
+def normalize(audio, target_peak=0.7, max_gain_db=40):
+    """Turn the recording up so its loudest point hits target_peak.
+
+    The INMP441 is quiet by design: normal talking comes in around -50 to -60 dBFS,
+    so raw recordings are near-silent when played back. Gain is capped (default +40 dB)
+    so a silent room isn't blown up into loud hiss."""
+    peak = float(np.max(np.abs(audio))) + 1e-12
+    gain = min(target_peak / peak, 10 ** (max_gain_db / 20))
+    return (audio * gain).astype(np.float32), 20 * np.log10(gain)
+
+
 def level_db(audio):
     """Loudness in dB relative to full scale (0 = max, about -60 = quiet room)."""
     rms = float(np.sqrt(np.mean(np.square(audio)))) + 1e-12
@@ -120,7 +131,10 @@ if __name__ == "__main__":
     out = os.path.expanduser("~/mic16k.wav")
     save_wav(out, a)
     print(f"Got {len(a)} samples at {SPEECH_RATE} Hz -> {out}")
-    print(f"Level: {level_db(a):.1f} dBFS (quiet room about -60, talking about -40 to -25)")
+    print(f"Raw level: {level_db(a):.1f} dBFS (quiet room about -70, normal talking about -55 to -40)")
+    loud, g = normalize(a)
+    save_wav(out, loud)
+    print(f"Turned up by {g:.0f} dB for playback -> {level_db(loud):.1f} dBFS")
     print("Playing it back...")
-    play(a)
+    play(loud, volume=0.8)
     print("Done.")
