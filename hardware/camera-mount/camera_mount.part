@@ -1,0 +1,71 @@
+partdown 2
+part "Camera tab bracket" {
+  material "PETG"
+  color "#e8742a"
+  made by print(walls: 4, infill: 40)
+  or made by print(process: "SLS"), material "PA12"
+  or made by machine, material "6061-T6"
+  // why: 43 mm matched the arm's side plates exactly, so the print pinched them; 0.5 mm clearance each side
+  param gap: length = 44 in 30..55 "Inside width (outside of the arm's side plates + clearance)"
+  // why: thinner arms so the user's existing M2 screws reach the servo plate threads
+  param arm_t: length = 2 in 2..5 "Arm thickness"
+  param bar_t: length = 4 in 3..6 "Front bar thickness"
+  param standoff: length = 6 in 3..15 "Gap from servo front to front bar"
+  param plate_screw_d: length = 2.4 "Clearance for the arm's M2 screws"
+  param screw_pitch: length = 15 "Spacing of the two plate screws"
+  param screw_z: length = 28 "Plate screws' distance above the shoulder pivot"
+  param cam_w: length = 90 "Camera width"
+  param cam_d: length = 25 "Camera depth, back to front"
+  param cam_h: length = 25 "Camera height"
+  param shelf_t: length = 5 in 4..8 "Tab thickness under the camera"
+  // why: the tray looked bulky; a narrow tab under the screw is all that's needed
+  param tab_w: length = 16 in 12..24 "Width of the screw tab"
+  // why: round hole, not a slot, so the camera can't slide; sized just over 1/4 in
+  param tripod_d: length = 7 in 6.6..8 "Hole for the 1/4-20 screw"
+  // measured: user measured 11-12 mm from the camera's back face to the tripod thread
+  param tripod_y: length = 11.5 "Tripod thread, distance in front of the camera's back"
+  let z0 = 15
+  let h = 21
+  let cam_z = z0 + h / 2
+  let bar_back = -10.5 - standoff
+  let bar_front = bar_back - bar_t
+  let arm_x = gap / 2
+  let pocket_floor = cam_z - cam_h / 2
+  let shelf_bottom = pocket_floor - shelf_t
+  let hole_y = bar_front - tripod_y
+  let tab_front = hole_y - tab_w / 2
+
+  // why: arms are solid now; the old camera screws ran through them and were unreachable (user chose a bottom-screw shelf)
+  sketch u_plan on xy(z0) {
+    bar = rect(61, bar_t, center: [0, (bar_back + bar_front) / 2], corner: 2)
+    arm_r = rect(arm_t, 10 - bar_back, center: [arm_x + arm_t / 2, (10 + bar_back) / 2])
+    arm_l = rect(arm_t, 10 - bar_back, center: [-arm_x - arm_t / 2, (10 + bar_back) / 2])
+    outline = bar + arm_r + arm_l
+  }
+  u = extrude(u_plan, h)
+  corners = fillet(edges(u, vertical, concave), 2.5)
+  ends = fillet(edges(u.back), 1)
+  plate_screws = hole(u.right.near([arm_x + arm_t, 0, screw_z]), at: [[arm_x + arm_t, -screw_pitch / 2, screw_z], [arm_x + arm_t, screw_pitch / 2, screw_z]], d: plate_screw_d)
+
+  // Narrow tab under the middle of the camera; the camera's back rests on the bar's front face
+  sketch tab_plan on xy(shelf_bottom) {
+    outline = rect(tab_w, bar_back - tab_front, center: [0, (bar_back + tab_front) / 2], corner: 3)
+  }
+  tab = extrude(tab_plan, shelf_t)
+  // why: the tab's top is the camera's underside, just below the bar; this block joins them
+  sketch join_plan on xy(pocket_floor) {
+    outline = rect(tab_w, bar_t, center: [0, (bar_back + bar_front) / 2])
+  }
+  join = extrude(join_plan, z0 - pocket_floor + 1)
+  // why: more room past the base bracket when the shoulder tilts
+  heel = chamfer(edges(tab.start, tab.side(top)), 3)
+
+  // why: one 1/4-20 screw from below into the camera's tripod thread
+  sketch tripod_plan on xy(shelf_bottom + shelf_t / 2) {
+    tripod = circle(d: tripod_d, center: [0, hole_y])
+  }
+  tripod_hole = cut(tripod_plan)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame cam_face = place(origin: [0, bar_front, cam_z], z: [0, -1, 0], x: [1, 0, 0])
+}

@@ -1,0 +1,24 @@
+partdown 2
+part "Shoulder bracket (stand-in)" {
+  // rough: stand-in for the miniArm bracket on top of the base servo; sizes guessed from photos, not measured
+  bought
+  material "6061-T6"
+  color "#2a2a2c"
+  param gap: length = 43 in 30..55 "Outside width across the upper-arm side plates"
+
+  // Two side plates that hold the shoulder servo's pivot, outside the upper arm's plates
+  sketch plate_plan on yz(gap / 2 + 0.5) {
+    outline = polygon([[-22, -42], [22, -42], [11, 0], [-11, 0]]) + circle(d: 22)
+  }
+  right_plate = extrude(plate_plan, 2)
+  sketch plate_plan_l on yz(-gap / 2 - 2.5) {
+    outline = polygon([[-22, -42], [22, -42], [11, 0], [-11, 0]]) + circle(d: 22)
+  }
+  left_plate = extrude(plate_plan_l, 2)
+
+  // Floor that joins the plates, where it sits on the base servo's horn
+  sketch floor_plan on xy(-44) { outline = rect(gap + 5, 44, corner: 3) }
+  floor = extrude(floor_plan, 2)
+
+  frame pivot = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

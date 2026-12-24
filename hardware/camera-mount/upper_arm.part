@@ -1,0 +1,25 @@
+partdown 2
+part "Upper arm with servo (stand-in)" {
+  // rough: stand-in for the miniArm shoulder-to-elbow link and its LDX-218 servo; sizes guessed from photos, not measured
+  bought
+  material "6061-T6"
+  color "#1c1c1e"
+  param gap: length = 43 in 30..55 "Outside width across the side plates"
+  param plate_t: length = 2 "Side plate thickness"
+
+  // Servo body between the side plates
+  sketch servo_plan on xy(6) { outline = rect(gap - 2 * plate_t, 20, corner: 2) }
+  servo = extrude(servo_plan, 42)
+
+  // Side plates, each with the arm's own 3-screw pattern
+  sketch plate_r on yz(gap / 2 - plate_t) { outline = rect(21, 23, center: [0, 25], corner: 2) + rect(21, 22, center: [0, 49], corner: 3) }
+  right_plate = extrude(plate_r, plate_t)
+  sketch plate_l on yz(-gap / 2) { outline = rect(21, 23, center: [0, 25], corner: 2) + rect(21, 22, center: [0, 49], corner: 3) }
+  left_plate = extrude(plate_l, plate_t)
+
+  // measured: 5-hole pattern on each plate, a row of 3 at 15 mm pitch and a row of 2 below it, 8 mm apart
+  plate_screws = hole(right_plate.end, at: [[gap / 2, -7.5, 28], [gap / 2, 0, 28], [gap / 2, 7.5, 28], [gap / 2, -7.5, 20], [gap / 2, 7.5, 20]], d: 2)
+
+  frame pivot = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
