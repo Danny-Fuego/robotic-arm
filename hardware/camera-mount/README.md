@@ -28,6 +28,9 @@ PETG, tab face down, 4 walls, 40% infill, supports under the two side arms.
 
 ## Files
 
+- `camera_mount_print.stl`: the bracket, ready to slice and print.
+- `camera_mount_assembly_preview.stl`: the bracket shown on the arm and camera stand-ins (for viewing only, not for printing).
+
 The model is written in Partdown, the text CAD format used by Claude's 3D Builds:
 `camera_mount.part` is the bracket; `main.asm` places it on stand-ins for the
 arm (`upper_arm.part`, `shoulder_base.part`) and the camera (`camera.part`)
