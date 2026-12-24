@@ -1,0 +1,22 @@
+partdown 2
+part "Intel RealSense D435i" {
+  bought
+  designation "Intel RealSense D435i"
+  material "6061-T6"
+  mass 72 g
+  color "#9a9ca1"
+
+  // 90 x 25 x 25 mm body with rounded ends; origin at the centre of its back face
+  sketch body_plan on xz { outline = rect(90, 25, corner: 12) }
+  body = extrude(body_plan, 25)
+
+  // Dark front glass
+  sketch glass_plan on body.end { glass = rect(84, 19, corner: 9) }
+  glass = cut(glass_plan, depth: 0.6)
+  color glass.floor "#111214"
+
+  // Two M3 mounting threads on the back, 45 mm apart, 3 mm deep
+  mount_holes = hole(body.start.near([0, 0, 0]), at: [[-22.5, 0, 0], [22.5, 0, 0]], thread: "M3", depth: 3)
+
+  frame back = place(origin: [0, 0, 0], z: [0, 1, 0], x: [1, 0, 0])
+}
