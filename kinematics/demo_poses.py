@@ -78,23 +78,25 @@ def run(plan):
             cur[j] = min(max(cur[j] if cur[j] is not None else rng / 2, 0), rng)
         arm.kit.servo[ch[j]].angle = cur[j]
 
-    steps = max(1, int(MOVE_S / 0.03))
+    DT = 0.05                                         # 20 updates/s: steps big enough to clear the servo dead band
+    steps = max(1, int(MOVE_S / DT))
     for label, target, grip in plan:
         print(f"-> {label}")
         start = dict(cur)
         for k in range(1, steps + 1):
+            t0 = time.time()
             s = k / steps
             s = s * s * (3 - 2 * s)                   # ease in / ease out
             for j in ARM_JOINTS:
                 cur[j] = start[j] + (target[j] - start[j]) * s
                 arm.kit.servo[ch[j]].angle = cur[j]
-            time.sleep(0.03)
-            if k % 10 == 0:                           # stall check every ~0.3 s
-                for j in ARM_JOINTS:
-                    m = arm.measured_cmd(ch[j], n=2)
-                    if m is not None and abs(m - cur[j]) > 8:
-                        arm.kit.servo[ch[j]].angle = m
-                        sys.exit(f"!! {j} stalled (commanded {cur[j]:.0f}, at {m:.0f}). Demo stopped.")
+            # stall check: ONE joint per step (round robin), so there's no big pause in the motion
+            j = ARM_JOINTS[k % len(ARM_JOINTS)]
+            m = arm.measured_cmd(ch[j], n=1)
+            if m is not None and abs(m - cur[j]) > 8 and k > 4:   # skip the first steps (servo lag)
+                arm.kit.servo[ch[j]].angle = m
+                sys.exit(f"!! {j} stalled (commanded {cur[j]:.0f}, at {m:.0f}). Demo stopped.")
+            time.sleep(max(0, DT - (time.time() - t0)))   # keep a steady rhythm
         if grip:
             arm.kit.servo[GRIP_CH].angle = GRIP_OPEN if grip == "open" else GRIP_CLOSED
         time.sleep(HOLD_S)
