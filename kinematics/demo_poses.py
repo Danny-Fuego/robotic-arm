@@ -6,8 +6,8 @@ Run from the repo root:
   python3 kinematics/demo_poses.py          # run the demo (~40 s)
 
 Every pose is solved with IK from an (x, y, z) target, then ALL joints move
-together (smooth, not one at a time). The wrist is kept inside a safe command
-range (WRIST_CMD) because cmd ~10-90 is a damaged zone on the current servo.
+together (smooth, not one at a time). Each joint stays inside its calibrated
+cmd_limits (the wrist's are 25-180: the gripper hits the forearm below 20).
 Safety: if any joint lags its command by more than 8 deg (stall), the demo stops.
 """
 import math, os, sys, time
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fk_test import CAL, ARM_JOINTS, fk, cmd_from_real, ROOT
 from ik import solve, within_limits
 
-WRIST_CMD = (100, 180)        # safe wrist range for the damaged servo
+WRIST_CMD = tuple(CAL["wrist"]["cmd_limits"])   # 25-180 since the new servo (Dec 24)
 MOVE_S, HOLD_S = 2.0, 1.2     # seconds per move, seconds holding each pose
 GRIP_CH, GRIP_OPEN, GRIP_CLOSED = 11, 150, 95   # gripper: positioning only, never squeezes
 
@@ -69,12 +69,8 @@ def run(plan):
     arm = Arm(PotReader())
     ch = {j: JOINTS[j][0] for j in ARM_JOINTS}
 
-    # start where every joint IS (no jumps); move the wrist out of its bad zone first, alone
+    # start where every joint IS (no jumps)
     cur = {j: arm.measured_cmd(ch[j], n=10) for j in ARM_JOINTS}
-    if cur["wrist"] < WRIST_CMD[0]:
-        print("  moving the wrist out of its damaged zone first")
-        arm.move(ch["wrist"], 149.3)
-        cur["wrist"] = 149.3
     for j in ARM_JOINTS:
         rng = arm.kit.servo[ch[j]].actuation_range
         if cur[j] is None or not 0 <= cur[j] <= rng:
