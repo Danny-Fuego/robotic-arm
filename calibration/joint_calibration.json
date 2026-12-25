@@ -104,12 +104,12 @@
       25,
       180
     ],
-    "cmd_inline": 144.9,
+    "cmd_inline": 149.0,
     "real_range_deg": [
-      35,
-      -118
+      31,
+      -122
     ],
-    "notes": "New servo Dec 24. Gripper hits forearm at cmd 20, so the limit is 25. No damaged zone.",
+    "notes": "New servo Dec 24. Gripper hits forearm at cmd 20, so the limit is 25. No damaged zone. Offset shifted so cmd 149 = in line (by eye); the forearm was likely tilted ~4 deg during the phone readings.",
     "data_files": [
       "calibration/wrist_real_angles.csv",
       "calibration/wrist_sweep_20261205_221442.csv",
@@ -126,7 +126,7 @@
       "backlash_deg": 0.31
     },
     "real_from_cmd": {
-      "offset": -143.04,
+      "offset": -147.09,
       "scale": 0.9872,
       "rms_deg": 1.57,
       "worst_deg": 3.36,
