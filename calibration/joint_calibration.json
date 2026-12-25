@@ -18,7 +18,7 @@
     "date": "2026-12-05",
     "cmd_limits": [
       0,
-      160
+      100
     ],
     "cmd_vertical": 31.7,
     "real_from_cmd": {
@@ -40,7 +40,7 @@
     },
     "real_range_deg": [
       120,
-      -33
+      25
     ],
     "data_files": [
       "calibration/shoulder_real_angles.csv",
@@ -58,7 +58,8 @@
       "worst_deg": 2.64,
       "backlash_deg": 2.91
     },
-    "ads_date": "2026-12-10/12"
+    "ads_date": "2026-12-10/12",
+    "notes": "Dec 24 2026: forward limit cut to cmd 100 (about 25 deg above horizontal) with the camera mounted."
   },
   "elbow": {
     "pca_channel": 13,
