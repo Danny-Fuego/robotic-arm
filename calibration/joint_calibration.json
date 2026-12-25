@@ -98,50 +98,40 @@
   "wrist": {
     "pca_channel": 12,
     "pot_index": 3,
-    "date": "2026-12-05",
+    "date": "2026-12-24",
     "mounting": "reversed (higher command = bends back)",
     "cmd_limits": [
       25,
       180
     ],
-    "cmd_inline": 149.3,
-    "real_from_cmd": {
-      "offset": -147.94,
-      "scale": 0.9908,
-      "rms_deg": 1.42,
-      "worst_deg": 2.45,
-      "points": 10
-    },
-    "real_from_raw": {
-      "offset": 49.78,
-      "scale": -0.31541,
-      "rms_deg": 1.55
-    },
+    "cmd_inline": 144.9,
     "real_range_deg": [
-      30,
-      -123
+      35,
+      -118
     ],
-    "notes": "Gripper servo hits the forearm below 20. Pot noisier (sd ~2-3 raw) while holding after upward moves.",
+    "notes": "New servo Dec 24. Gripper hits forearm at cmd 20, so the limit is 25. No damaged zone.",
     "data_files": [
       "calibration/wrist_real_angles.csv",
       "calibration/wrist_sweep_20261205_221442.csv",
-      "calibration/wrist_ads_sweep_20261211_221615.csv"
+      "calibration/wrist_ads_sweep_20261211_221615.csv",
+      "calibration/wrist_ads_sweep_20261224_211029.csv"
     ],
-    "raw_from_cmd": {
-      "offset": 628.57,
-      "scale": -3.1539,
-      "rms_deg": 0.65,
-      "backlash_deg": 0.84
-    },
     "ads_input": "0x48 A2",
+    "ads_date": "2026-12-24",
     "volts_from_cmd": {
-      "offset": 3.065,
-      "scale": -0.015284,
-      "rms_deg": 0.41,
-      "worst_deg": 0.96,
-      "backlash_deg": 0.5
+      "offset": 3.0617,
+      "scale": -0.015279,
+      "rms_deg": 0.36,
+      "worst_deg": 0.86,
+      "backlash_deg": 0.31
     },
-    "ads_date": "2026-12-10/12"
+    "real_from_cmd": {
+      "offset": -143.04,
+      "scale": 0.9872,
+      "rms_deg": 1.57,
+      "worst_deg": 3.36,
+      "points": 9
+    }
   },
   "gripper": {
     "pca_channel": 11,

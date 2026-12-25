@@ -1,0 +1,263 @@
+{
+  "_notes": "Real angles: shoulder = angle of upper arm from horizontal, forward. Pot readings now come from ADS1115s in volts (volts_from_cmd); old Arduino raw fits kept for reference only. Elbow real angle = bend relative to the upper arm (0 = forearm in line with upper arm, positive = bent back, negative = folded forward); measured with the upper arm vertical, elbow_rel = forearm_from_horizontal - 90. Wrist real angle = bend relative to the forearm (0 = in line, positive = bent back), measured with the forearm vertical. Wrist is mounted reversed, so its scale is positive.",
+  "links_mm": {
+    "h": 115,
+    "L1": 59,
+    "L2": 63.5,
+    "L3": 107.5,
+    "G": 10,
+    "_notes": "Center to center. h = top of the arm's base plate -> shoulder horn center (z=0 is the base plate, which sits on ~10 mm standoffs: tabletop is z = -10). L1 shoulder->elbow pivot, L2 elbow->wrist pivot, L3 wrist pivot -> fingertip centerline. Shoulder sits directly above the base spin axis. Verified with FK on 3 poses, Dec 7 2026. G = sideways offset of the gripper's middle (between its two layers) from the wrist pivot line: the gripper's inner layer is in line with the wrist pivot, its middle sits G further out (measured Dec 17 2026, gripper pointing down: inner layer 100 mm, middle 110 mm from the base axis)."
+  },
+  "servo_pulse_us": [
+    500,
+    2500
+  ],
+  "shoulder": {
+    "pca_channel": 14,
+    "pot_index": 1,
+    "date": "2026-12-05",
+    "cmd_limits": [
+      0,
+      160
+    ],
+    "cmd_vertical": 31.7,
+    "real_from_cmd": {
+      "offset": 120.26,
+      "scale": -0.9536,
+      "rms_deg": 0.74,
+      "worst_deg": 1.35,
+      "points": 15
+    },
+    "raw_from_cmd": {
+      "offset": 144.05,
+      "scale": 1.9834,
+      "rms_deg": 1.52,
+      "backlash_deg": 2.66
+    },
+    "real_from_raw": {
+      "offset": 189.51,
+      "scale": -0.4808
+    },
+    "real_range_deg": [
+      120,
+      -33
+    ],
+    "data_files": [
+      "calibration/shoulder_real_angles.csv",
+      "calibration/shoulder_sweep_20261205_161059.csv",
+      "calibration/shoulder_sweep_20261205_161418.csv",
+      "calibration/shoulder_sweep_20261205_163737.csv",
+      "calibration/shoulder_ads_sweep_20261210_204422.csv"
+    ],
+    "cmd_horizontal": 126.1,
+    "ads_input": "0x48 A0",
+    "volts_from_cmd": {
+      "offset": 0.7102,
+      "scale": 0.009673,
+      "rms_deg": 1.61,
+      "worst_deg": 2.64,
+      "backlash_deg": 2.91
+    },
+    "ads_date": "2026-12-10/12"
+  },
+  "elbow": {
+    "pca_channel": 13,
+    "pot_index": 2,
+    "date": "2026-12-16",
+    "cmd_limits": [
+      0,
+      180
+    ],
+    "cmd_inline": 45.9,
+    "real_from_cmd": {
+      "offset": 43.94,
+      "scale": -0.9581,
+      "rms_deg": 0.57,
+      "worst_deg": 1.22,
+      "points": 11
+    },
+    "real_range_deg": [
+      44,
+      -128
+    ],
+    "notes": "Replacement LFD-01M (Dec 14 2026). No catching across 0-180.",
+    "data_files": [
+      "calibration/elbow_ads_sweep_20261216_171201.csv",
+      "calibration/elbow_ads_real_angles.csv"
+    ],
+    "ads_input": "0x48 A1",
+    "ads_date": "2026-12-16",
+    "volts_from_cmd": {
+      "offset": 3.0561,
+      "scale": -0.015297,
+      "rms_deg": 0.48,
+      "worst_deg": 1.19,
+      "backlash_deg": 0.47
+    }
+  },
+  "wrist": {
+    "pca_channel": 12,
+    "pot_index": 3,
+    "date": "2026-12-05",
+    "mounting": "reversed (higher command = bends back)",
+    "cmd_limits": [
+      25,
+      180
+    ],
+    "cmd_inline": 149.3,
+    "real_from_cmd": {
+      "offset": -147.94,
+      "scale": 0.9908,
+      "rms_deg": 1.42,
+      "worst_deg": 2.45,
+      "points": 10
+    },
+    "real_from_raw": {
+      "offset": 49.78,
+      "scale": -0.31541,
+      "rms_deg": 1.55
+    },
+    "real_range_deg": [
+      30,
+      -123
+    ],
+    "notes": "Gripper servo hits the forearm below 20. Pot noisier (sd ~2-3 raw) while holding after upward moves.",
+    "data_files": [
+      "calibration/wrist_real_angles.csv",
+      "calibration/wrist_sweep_20261205_221442.csv",
+      "calibration/wrist_ads_sweep_20261211_221615.csv"
+    ],
+    "raw_from_cmd": {
+      "offset": 628.57,
+      "scale": -3.1539,
+      "rms_deg": 0.65,
+      "backlash_deg": 0.84
+    },
+    "ads_input": "0x48 A2",
+    "volts_from_cmd": {
+      "offset": 3.065,
+      "scale": -0.015284,
+      "rms_deg": 0.41,
+      "worst_deg": 0.96,
+      "backlash_deg": 0.5
+    },
+    "ads_date": "2026-12-10/12"
+  },
+  "gripper": {
+    "pca_channel": 11,
+    "pot_index": 4,
+    "date": "2026-12-05",
+    "real_quantity": "fingertip gap in mm (inner faces of the fingertips)",
+    "cmd_limits": [
+      85,
+      180
+    ],
+    "cmd_closed": 85,
+    "cmd_jam": "below ~80 the fingers press into each other and stall",
+    "width_from_cmd": {
+      "model": "w_mm = W * sin((cmd - c0) * s)",
+      "W": 149.4,
+      "c0": 84.75,
+      "s_rad_per_deg": 0.014,
+      "rms_mm": 0.61
+    },
+    "cmd_from_width": "cmd = c0 + asin(w_mm / W) / s   (valid 0-145 mm)",
+    "raw_from_cmd": {
+      "offset": 627.8,
+      "scale": -3.154
+    },
+    "table_cmd_mm": [
+      [
+        80,
+        0
+      ],
+      [
+        85,
+        1
+      ],
+      [
+        88,
+        7
+      ],
+      [
+        95,
+        20
+      ],
+      [
+        100,
+        32
+      ],
+      [
+        120,
+        70
+      ],
+      [
+        140,
+        105
+      ],
+      [
+        160,
+        130
+      ],
+      [
+        180,
+        145
+      ]
+    ],
+    "grab_rule": "close until pot stops changing (contact), then hold there; never command below 85",
+    "data_files": [
+      "calibration/gripper_real_angles.csv",
+      "calibration/gripper_ads_sweep_20261211_221850.csv"
+    ],
+    "ads_input": "0x48 A3",
+    "volts_from_cmd": {
+      "offset": 3.0444,
+      "scale": -0.015165,
+      "rms_deg": 0.31,
+      "worst_deg": 0.69,
+      "backlash_deg": 0.29
+    },
+    "ads_date": "2026-12-10/12"
+  },
+  "base": {
+    "pca_channel": 15,
+    "pot_index": 0,
+    "ads_input": "0x49 A0",
+    "date": "2026-12-16",
+    "cmd_limits": [
+      0,
+      270
+    ],
+    "cmd_forward": 135,
+    "real_from_cmd": {
+      "offset": -135.0,
+      "scale": 1.0,
+      "rms_deg": 0.0,
+      "points": 7,
+      "note": "Yaw from forward, + = CCW (left) seen from above. Measured with protractor."
+    },
+    "real_range_deg": [
+      -135,
+      135
+    ],
+    "ads_date": "2026-12-16",
+    "volts_from_cmd": {
+      "offset": 0.2085,
+      "scale": 0.010161,
+      "rms_deg": 0.64,
+      "worst_deg": 1.49,
+      "backlash_deg": 0.93
+    },
+    "data_files": [
+      "calibration/base_ads_sweep_20261216_175339.csv",
+      "calibration/base_ads_real_angles.csv"
+    ],
+    "notes": "LD-3015MG replacement (270 deg). Full 0-270 linear, no wire limits."
+  },
+  "pot_sensing": {
+    "adc": "2x ADS1115 on I2C bus 7 (0x48 shoulder/elbow/wrist/gripper on A0-A3, 0x49 A0 base); gain 1 (+/-4.096 V), 860 SPS, single-ended",
+    "supply_independent": "Bench test Dec 10 2026 (8.3/7.8/7.4 V): pot volts identical within ~2 mV, so the servos regulate their pots internally; no battery-voltage correction needed.",
+    "_notes": "Raw Arduino-count fits (raw_from_cmd, real_from_raw) are obsolete; use volts_from_cmd. real_from_cmd is unchanged (it does not depend on the sensor)."
+  },
+  "power_notes": "Dec 12 2026: the PCA9685 screw-terminal input part (reverse-polarity protection) is damaged; under elbow stall current the servo rail sagged 7.9 -> 5.8 V (elbow stuttered, gripper twitched). Feeding V+/GND through header pins bypasses it. Replace the board or bridge the part; no reverse-polarity protection on that path."
+}
