@@ -23,9 +23,18 @@ W = G["width_from_cmd"]
 GRIP_OPEN = W["c0"] + math.asin(OPEN_MM / W["W"]) / W["s_rad_per_deg"]
 GRIP_MIN = G["cmd_closed"]                     # never below 85 (fingers jam)
 GRIP_CH = JOINTS["gripper"][0]
-SQUEEZE = 3                                    # deg past contact (set with --squeeze N)
+SQUEEZE_MM = 15                                # close to (object width - this) (set with --squeeze N)
 if "--squeeze" in sys.argv:
-    SQUEEZE = float(sys.argv[sys.argv.index("--squeeze") + 1])
+    SQUEEZE_MM = float(sys.argv[sys.argv.index("--squeeze") + 1])
+
+
+def cmd_from_width(w):
+    w = min(max(w, 0.0), W["W"] - 1)
+    return W["c0"] + math.asin(w / W["W"]) / W["s_rad_per_deg"]
+
+
+def width_from_cmd(c):
+    return W["W"] * math.sin((c - W["c0"]) * W["s_rad_per_deg"])
 
 
 def pose(x, y, z, pitch):
@@ -73,22 +82,24 @@ def path(arm, ch, cur, x, y, z0, z1, pitch, secs, n=5):
         glide(arm, ch, cur, pose(x, y, z0 + (z1 - z0) * i / n, pitch), secs / n)
 
 
-def close_gripper(arm):
-    """Close 1 deg at a time; contact = the fingers stop following. Hold just past contact."""
+def close_gripper(arm, obj_mm):
+    """Close toward (object width - SQUEEZE_MM): the servo keeps pushing toward that, which is
+    the grip force. Reports where the fingers actually stopped (the contact width)."""
+    target = max(cmd_from_width(obj_mm - SQUEEZE_MM), GRIP_MIN)
     cmd = arm.measured_cmd(GRIP_CH, n=5)
-    while cmd > GRIP_MIN:
-        cmd -= 1
+    while cmd > target:
+        cmd = max(cmd - 1, target)
         arm.kit.servo[GRIP_CH].angle = cmd
         time.sleep(0.04)
-        m = arm.measured_cmd(GRIP_CH, n=3)
-        if m is not None and m - cmd > 4:            # commanded further than it can go: touching
-            hold = max(m - SQUEEZE, GRIP_MIN)        # squeeze past contact; more = firmer grip
-            arm.kit.servo[GRIP_CH].angle = hold
-            w = W["W"] * math.sin((m - W["c0"]) * W["s_rad_per_deg"])
-            print(f"  contact at cmd {m:.0f} (~{w:.0f} mm wide), holding at {hold:.0f}")
-            return True
-    print("  closed all the way: nothing in the gripper")
-    return False
+    time.sleep(0.5)                                    # let it press in
+    m = arm.measured_cmd(GRIP_CH, n=10)
+    w = width_from_cmd(m)
+    print(f"  object ~{obj_mm:.0f} mm, told to close to {width_from_cmd(target):.0f} mm, "
+          f"fingers stopped at {w:.0f} mm (cmd {m:.0f})")
+    if m - target < 3:
+        print("  fingers closed all the way: nothing (or very little) between them")
+        return False
+    return True
 
 
 loc = Locator()
@@ -131,17 +142,20 @@ try:
     print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 4.0)
     if STEP: input("  [step] at grab height: are the fingers either side of the object? Enter to close... ")
     print("closing")
-    got = close_gripper(arm)
+    got = close_gripper(arm, 2 * loc.radius_mm)
     print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, pitch, 2.0)
     print("GOT IT!" if got else "lifted, but the gripper closed on nothing")
-    input("Press Enter to put it back down and return... ")
+    import select                                       # don't hold a hard squeeze forever
+    print("Holding for up to 10 s (press Enter to put it down sooner)...")
+    select.select([sys.stdin], [], [], 10)
     path(arm, ch, cur, x, y, GRAB_Z_MM + LIFT_MM, GRAB_Z_MM, pitch, 2.0)
-    arm.move(GRIP_CH, GRIP_OPEN)
+    arm.move(GRIP_CH, GRIP_OPEN)                        # release (also ends the squeeze)
     path(arm, ch, cur, x, y, GRAB_Z_MM, top, pitch, 2.0)
     glide(arm, ch, cur, home, 3.0)
     print("back at the start pose")
 except Stall as e:
-    print(f"!! {e}. Going back to the start pose slowly...")
+    print(f"!! {e}. Releasing and going back to the start pose slowly...")
+    arm.move(GRIP_CH, GRIP_OPEN)
     try:
         glide(arm, ch, cur, home, 5.0)
         print("back at the start pose")

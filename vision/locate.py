@@ -76,8 +76,10 @@ TABLE_Z_MM = -10    # tabletop is ~10 mm below the base plate
 
 
 def grab_z(top_z):
-    """Fingertips go to the object's mid-height (halfway between the table and the top seen)."""
-    return max(5.0, (top_z + TABLE_Z_MM) / 2)
+    """Fingertip height for the grab: a bit BELOW the object's middle, so the finger pads
+    (not just the very tips) cover its widest part. Middle = halfway between table and top."""
+    mid = (top_z + TABLE_Z_MM) / 2
+    return max(TABLE_Z_MM + 8.0, mid - 0.35 * (top_z - TABLE_Z_MM) / 2)
 
 
 def reachable(x, y, z):
