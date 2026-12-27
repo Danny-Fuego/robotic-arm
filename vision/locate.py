@@ -82,15 +82,21 @@ def grab_z(top_z):
     return max(5.0, (top_z + TABLE_Z_MM) / 2)
 
 
-def reachable(x, y, z):
-    """Steepest gripper pitch (deg, -90 = straight down) that works BOTH for the hover
-    (fingertips 50 mm above the top) AND for the grab (fingertips down at the object's mid-height);
-    None if no single pitch does both. Checking only the hover was the Dec 27 bug."""
+def steepest(x, y, z):
+    """Steepest gripper pitch (deg, -90 = straight down) that reaches (x, y, z); None if none."""
     for pitch in range(-90, 1, 5):
-        if (any(within_limits(a) for a in solve(x, y, z + 50, pitch)) and
-                any(within_limits(a) for a in solve(x, y, grab_z(z), pitch))):
+        if any(within_limits(a) for a in solve(x, y, z, pitch)):
             return pitch
     return None
+
+
+def reachable(x, y, z):
+    """Gripper pitch for the GRAB (steepest that reaches the object's mid-height), provided the
+    hover 50 mm above the top is reachable too (at its own pitch). None if either isn't.
+    The hover and the grab may use different pitches; the descent blends between them."""
+    if steepest(x, y, z + 50) is None:
+        return None
+    return steepest(x, y, grab_z(z))
 
 
 # --- camera + model (same setup as live_detect.py) ---

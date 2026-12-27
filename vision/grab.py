@@ -12,7 +12,7 @@ Stops if any joint lags its command by >8 deg (stall).
 import math, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from locate import Locator, args, reachable, grab_z                # noqa: E402
+from locate import Locator, args, reachable, grab_z, steepest                # noqa: E402
 from calibrate_ads import PotReader, Arm, JOINTS                      # noqa: E402
 from fk_test import CAL, ARM_JOINTS, cmd_from_real                    # noqa: E402
 from ik import solve, within_limits                                   # noqa: E402
@@ -38,7 +38,11 @@ def width_from_cmd(c):
 
 
 def pose(x, y, z, pitch):
-    a = next((a for a in solve(x, y, z, pitch) if within_limits(a)), None)
+    a = None
+    for p_ in [pitch, pitch + 5, pitch - 5, pitch + 10, pitch - 10]:
+        a = next((a for a in solve(x, y, z, p_) if within_limits(a)), None)
+        if a is not None:
+            break
     if a is None:
         sys.exit(f"no IK solution at x={x:.0f} y={y:+.0f} z={z:.0f} pitch {pitch}")
     return {j: cmd_from_real(j, v) for j, v in zip(ARM_JOINTS, a)}
@@ -76,10 +80,13 @@ def glide(arm, ch, cur, target, secs):
     time.sleep(0.3)                      # let the joints catch up before the next move
 
 
-def path(arm, ch, cur, x, y, z0, z1, pitch, secs, n=5):
-    """Move the fingertips in a straight vertical line from z0 to z1 (n waypoints)."""
+def path(arm, ch, cur, x, y, z0, z1, pitch0, secs, pitch1=None, n=6):
+    """Fingertips in a straight vertical line from z0 to z1, blending the gripper pitch from
+    pitch0 to pitch1 on the way (n waypoints)."""
+    pitch1 = pitch0 if pitch1 is None else pitch1
     for i in range(1, n + 1):
-        glide(arm, ch, cur, pose(x, y, z0 + (z1 - z0) * i / n, pitch), secs / n)
+        f = i / n
+        glide(arm, ch, cur, pose(x, y, z0 + (z1 - z0) * f, round(pitch0 + (pitch1 - pitch0) * f)), secs / n)
 
 
 def close_gripper(arm, obj_mm):
@@ -115,11 +122,14 @@ if pitch is None:
     sys.exit(f"{NAME} at x={x:.0f} y={y:+.0f} z={z:.0f} mm: can't get down to grab it (too far).")
 top = z + HOVER_MM
 GRAB_Z_MM = grab_z(z)                          # mid-height of this object
+P_HOVER = steepest(x, y, top)                  # hover high can't tilt as steeply ...
+P_GRAB = pitch                                 # ... as the grab can, so blend on the way down
+P_LIFT = round(P_GRAB + (P_HOVER - P_GRAB) * LIFT_MM / max(1, top - GRAB_Z_MM))
 print(f"\n{NAME} at x={x:.0f}  y={y:+.0f}  z={z:.0f} mm  (top seen by the camera)")
 print(f"plan: hover at z={top:.0f}, down to z={GRAB_Z_MM:.0f}, close, lift to z={GRAB_Z_MM + LIFT_MM:.0f}; "
-      f"gripper pitch {pitch} deg")
-for label, zz in [("hover", top), ("grab", GRAB_Z_MM)]:
-    t = pose(x, y, zz, pitch)
+      f"gripper pitch {P_HOVER} at hover -> {P_GRAB} at the grab")
+for label, zz, pp in [("hover", top, P_HOVER), ("grab", GRAB_Z_MM, P_GRAB)]:
+    t = pose(x, y, zz, pp)
     print(f"  {label:5s} " + "   ".join(f"{j} {t[j]:.1f}" for j in ARM_JOINTS))
 input("\nPress Enter to move (Ctrl+C to cancel)... ")
 
@@ -137,20 +147,20 @@ STEP = "--step" in sys.argv
 
 try:
     print("opening gripper"); arm.move(GRIP_CH, GRIP_OPEN)
-    print("to hover");        glide(arm, ch, cur, pose(x, y, top, pitch), 3.0)
+    print("to hover");        glide(arm, ch, cur, pose(x, y, top, P_HOVER), 3.0)
     if STEP: input("  [step] at hover: is the gripper centred over the object? Enter to go down... ")
-    print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 4.0)
+    print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, P_HOVER, 4.0, P_GRAB)
     if STEP: input("  [step] at grab height: are the fingers either side of the object? Enter to close... ")
     print("closing")
     got = close_gripper(arm, 2 * loc.radius_mm)
-    print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, pitch, 2.0)
+    print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, P_GRAB, 2.0, P_LIFT)
     print("GOT IT!" if got else "lifted, but the gripper closed on nothing")
     import select                                       # don't hold a hard squeeze forever
     print("Holding for up to 10 s (press Enter to put it down sooner)...")
     select.select([sys.stdin], [], [], 10)
-    path(arm, ch, cur, x, y, GRAB_Z_MM + LIFT_MM, GRAB_Z_MM, pitch, 2.0)
+    path(arm, ch, cur, x, y, GRAB_Z_MM + LIFT_MM, GRAB_Z_MM, P_LIFT, 2.0, P_GRAB)
     arm.move(GRIP_CH, GRIP_OPEN)                        # release (also ends the squeeze)
-    path(arm, ch, cur, x, y, GRAB_Z_MM, top, pitch, 2.0)
+    path(arm, ch, cur, x, y, GRAB_Z_MM, top, P_GRAB, 2.0, P_HOVER)
     glide(arm, ch, cur, home, 3.0)
     print("back at the start pose")
 except Stall as e:
