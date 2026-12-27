@@ -33,7 +33,7 @@ p.add_argument("--target", default="mouse")
 p.add_argument("--model", default="yolo11n.pt")
 p.add_argument("--conf", type=float, default=0.4)
 p.add_argument("--frames", type=int, default=10, help="frames in the rolling median")
-args = p.parse_args()
+args, _ = p.parse_known_args()
 
 CAM = CAL["camera"]
 FWD, UP, SIDE = CAM["origin_forward_mm"], CAM["up_mm"], CAM["origin_sideways_mm"]
@@ -72,58 +72,86 @@ def reachable(x, y, z):
 
 
 # --- camera + model (same setup as live_detect.py) ---
-model = YOLO(args.model)
-tid = [k for k, v in model.names.items() if v == args.target]
-if not tid:
-    sys.exit(f"'{args.target}' is not a YOLO class")
-pipe, cfg = rs.pipeline(), rs.config()
-cfg.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
-cfg.enable_stream(rs.stream.depth, 640, 480, rs.format.z16, 30)
-prof = pipe.start(cfg)
-scale = prof.get_device().first_depth_sensor().get_depth_scale()
-align = rs.align(rs.stream.color)
-intr = prof.get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
-for _ in range(15):
-    pipe.wait_for_frames()
+class Locator:
+    def __init__(self, target=args.target):
+        self.model = YOLO(args.model)
+        self.target = target
+        self.tid = [k for k, v in self.model.names.items() if v == target]
+        if not self.tid:
+            sys.exit(f"'{target}' is not a YOLO class")
+        self.pipe, cfg = rs.pipeline(), rs.config()
+        cfg.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
+        cfg.enable_stream(rs.stream.depth, 640, 480, rs.format.z16, 30)
+        prof = self.pipe.start(cfg)
+        self.scale = prof.get_device().first_depth_sensor().get_depth_scale()
+        self.align = rs.align(rs.stream.color)
+        self.intr = prof.get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
+        for _ in range(15):
+            self.pipe.wait_for_frames()
 
-hist = deque(maxlen=args.frames)      # (cx, cy, z) of the locked target, last N frames
-last = 0.0
-try:
-    while True:
-        fr = align.process(pipe.wait_for_frames())
+    def detect(self):
+        """One frame -> (image, (cx, cy, z) of the best target box or None)."""
+        fr = self.align.process(self.pipe.wait_for_frames())
         c, d = fr.get_color_frame(), fr.get_depth_frame()
         if not c or not d:
-            continue
+            return None, None
         img, depth = np.asanyarray(c.get_data()), np.asanyarray(d.get_data())
-        r = model.predict(img, device=0, conf=args.conf, classes=tid, verbose=False)[0]
-        if len(r.boxes):                                   # target lock: best box of that class only
-            b = r.boxes[int(r.boxes.conf.argmax())]
-            x1, y1, x2, y2 = map(int, b.xyxy[0].tolist())
-            cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
-            w, hh = max(2, (x2 - x1) // 5), max(2, (y2 - y1) // 5)   # middle 40% of the box
-            patch = depth[max(cy - hh, 0):cy + hh, max(cx - w, 0):cx + w].astype(np.float32) * scale
-            patch = patch[patch > 0]
-            if patch.size:
-                hist.append((cx, cy, float(np.median(patch))))
-            cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            cv2.circle(img, (cx, cy), 4, (0, 0, 255), -1)
-        else:
-            hist.clear()
+        r = self.model.predict(img, device=0, conf=args.conf, classes=self.tid, verbose=False)[0]
+        if not len(r.boxes):                                  # target lock: best box of that class only
+            return img, None
+        b = r.boxes[int(r.boxes.conf.argmax())]
+        x1, y1, x2, y2 = map(int, b.xyxy[0].tolist())
+        cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+        w, hh = max(2, (x2 - x1) // 5), max(2, (y2 - y1) // 5)   # middle 40% of the box
+        patch = depth[max(cy - hh, 0):cy + hh, max(cx - w, 0):cx + w].astype(np.float32) * self.scale
+        patch = patch[patch > 0]
+        cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        cv2.circle(img, (cx, cy), 4, (0, 0, 255), -1)
+        return img, ((cx, cy, float(np.median(patch))) if patch.size else None)
 
-        if len(hist) == hist.maxlen and time.time() - last > 1:
-            cx, cy, z = np.median(np.array(hist), axis=0)      # median over time too
-            Xc, Yc, Zc = rs.rs2_deproject_pixel_to_point(intr, [float(cx), float(cy)], float(z))
-            base, sh = joint_real("base"), joint_real("shoulder")
-            x, y, zz = cam_to_arm(Xc, Yc, Zc, base, sh)
-            pt = reachable(x, y, zz)
-            ok = f"reachable (gripper pitch {pt})" if pt is not None else "OUT OF REACH"
-            print(f"{args.target}: x={x:6.0f}  y={y:+6.0f}  z={zz:6.0f} mm   "
-                  f"(cam {Zc:.3f} m | base {base:+.1f}, shoulder {sh:.1f} deg)  {ok}")
-            last = time.time()
+    def to_arm(self, samples):
+        """Median of (cx, cy, z) samples -> arm-frame (x, y, z) mm, using the pots' angles now."""
+        cx, cy, z = np.median(np.array(samples), axis=0)
+        Xc, Yc, Zc = rs.rs2_deproject_pixel_to_point(self.intr, [float(cx), float(cy)], float(z))
+        base, sh = joint_real("base"), joint_real("shoulder")
+        return cam_to_arm(Xc, Yc, Zc, base, sh), Zc, base, sh
 
-        cv2.imshow("locate", img)
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            break
-finally:
-    pipe.stop()
-    cv2.destroyAllWindows()
+    def locate(self, n=15, timeout=10):
+        """Arm must be still. Median position over n frames with the target in view, or None."""
+        samples, t0 = [], time.time()
+        while len(samples) < n and time.time() - t0 < timeout:
+            _, s = self.detect()
+            if s:
+                samples.append(s)
+        return self.to_arm(samples)[0] if len(samples) == n else None
+
+    def close(self):
+        self.pipe.stop()
+
+
+if __name__ == "__main__":
+    loc = Locator()
+    hist = deque(maxlen=args.frames)      # (cx, cy, z) of the locked target, last N frames
+    last = 0.0
+    try:
+        while True:
+            img, s = loc.detect()
+            if img is None:
+                continue
+            if s:
+                hist.append(s)
+            else:
+                hist.clear()
+            if len(hist) == hist.maxlen and time.time() - last > 1:     # median over time too
+                (x, y, zz), Zc, base, sh = loc.to_arm(hist)
+                pt = reachable(x, y, zz)
+                ok = f"reachable (gripper pitch {pt})" if pt is not None else "OUT OF REACH"
+                print(f"{args.target}: x={x:6.0f}  y={y:+6.0f}  z={zz:6.0f} mm   "
+                      f"(cam {Zc:.3f} m | base {base:+.1f}, shoulder {sh:.1f} deg)  {ok}")
+                last = time.time()
+            cv2.imshow("locate", img)
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
+    finally:
+        loc.close()
+        cv2.destroyAllWindows()
