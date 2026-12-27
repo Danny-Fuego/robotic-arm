@@ -159,14 +159,23 @@ class Locator:
         cv2.circle(img, (cx, cy), 4, (0, 0, 255), -1)
         cv2.putText(img, f"{self.target} {conf:.2f}  " + (f"{z:.3f} m" if z else "no depth"),
                     (x1, max(y1 - 8, 15)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
-        return img, ((cx, cy, z) if z else None)
+        return img, ((cx, cy, z, x2 - x1) if z else None)
 
     def to_arm(self, samples):
-        """Median of (cx, cy, z) samples -> arm-frame (x, y, z) mm, using the pots' angles now."""
-        cx, cy, z = np.median(np.array(samples), axis=0)
+        """Median of (cx, cy, z, box_w) samples -> arm-frame position of the TOP of the object (mm).
+
+        The depth camera measures the near SURFACE. The object's centre is one radius further
+        along the camera's line of sight (radius = half the box width, from the pixel width and
+        the distance). We move the point back by that radius, then report the top = centre +
+        radius in z, so the grab goes to the middle of the object, not its front face."""
+        cx, cy, z, wpx = np.median(np.array(samples), axis=0)
         Xc, Yc, Zc = rs.rs2_deproject_pixel_to_point(self.intr, [float(cx), float(cy)], float(z))
+        r = 0.5 * float(wpx) * float(z) / self.intr.fx                 # radius, metres
+        k = (math.sqrt(Xc * Xc + Yc * Yc + Zc * Zc) + r) / math.sqrt(Xc * Xc + Yc * Yc + Zc * Zc)
         base, sh = joint_real("base"), joint_real("shoulder")
-        return cam_to_arm(Xc, Yc, Zc, base, sh), Zc, base, sh
+        cxm, cym, czm = cam_to_arm(Xc * k, Yc * k, Zc * k, base, sh)  # centre of the object
+        self.radius_mm = 1000 * r
+        return np.array([cxm, cym, czm + 1000 * r]), Zc, base, sh
 
     def locate(self, n=15, timeout=10):
         """Arm must be still. Median position over n frames with the target in view, or None."""
@@ -200,7 +209,7 @@ if __name__ == "__main__":
                 (x, y, zz), Zc, base, sh = loc.to_arm(hist)
                 pt = reachable(x, y, zz)
                 ok = f"reachable (gripper pitch {pt})" if pt is not None else "OUT OF REACH"
-                print(f"{args.target}: x={x:6.0f}  y={y:+6.0f}  z={zz:6.0f} mm   "
+                print(f"{args.target}: x={x:6.0f}  y={y:+6.0f}  top z={zz:6.0f} mm  r={loc.radius_mm:.0f}  "
                       f"(cam {Zc:.3f} m | base {base:+.1f}, shoulder {sh:.1f} deg)  {ok}")
                 info = f"arm frame: x={x:.0f} y={y:+.0f} z={zz:.0f} mm  {ok}"
                 last = time.time()
