@@ -35,6 +35,8 @@ p.add_argument("--conf", type=float, default=0.4)
 p.add_argument("--frames", type=int, default=10, help="frames in the rolling median")
 p.add_argument("--depth-res", default="424x240",
                help="depth resolution; lower = sees closer (424x240 min ~0.11 m, 640x480 ~0.17 m)")
+p.add_argument("--color", default=None, choices=["green", "pink", "yellow", "orange"],
+               help="find the object by COLOUR instead of YOLO (e.g. the tennis ball)")
 p.add_argument("--laser", type=float, default=None,
                help="IR projector power (camera default 150, max 360). Lower it if close objects read garbage")
 args, _ = p.parse_known_args()
@@ -91,12 +93,20 @@ def reachable(x, y, z):
 
 # --- camera + model (same setup as live_detect.py) ---
 class Locator:
+    HSV = {"green": [((35, 80, 50), (85, 255, 255))],                 # OpenCV hue 0-180
+           "pink": [((140, 60, 70), (180, 255, 255)), ((0, 60, 70), (8, 255, 255))],
+           "yellow": [((20, 90, 90), (35, 255, 255))],
+           "orange": [((8, 120, 90), (20, 255, 255))]}
+
     def __init__(self, target=args.target):
-        self.model = YOLO(args.model)
         self.target = target
-        self.tid = [k for k, v in self.model.names.items() if v == target]
-        if not self.tid:
-            sys.exit(f"'{target}' is not a YOLO class")
+        if args.color:
+            self.target = f"{args.color} object"
+        else:
+            self.model = YOLO(args.model)
+            self.tid = [k for k, v in self.model.names.items() if v == target]
+            if not self.tid:
+                sys.exit(f"'{target}' is not a YOLO class")
         self.pipe, cfg = rs.pipeline(), rs.config()
         cfg.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
         dw, dh = map(int, args.depth_res.split("x"))
@@ -121,11 +131,23 @@ class Locator:
         if not c or not d:
             return None, None
         img, depth = np.asanyarray(c.get_data()), np.asanyarray(d.get_data())
-        r = self.model.predict(img, device=0, conf=args.conf, classes=self.tid, verbose=False)[0]
-        if not len(r.boxes):                                  # target lock: best box of that class only
-            return img, None
-        b = r.boxes[int(r.boxes.conf.argmax())]
-        x1, y1, x2, y2 = map(int, b.xyxy[0].tolist())
+        if args.color:                                        # colour mode: biggest blob of that colour
+            hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+            mask = sum(cv2.inRange(hsv, lo, hi) for lo, hi in self.HSV[args.color])
+            mask = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+            cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            cnts = [c_ for c_ in cnts if cv2.contourArea(c_) > 400]
+            if not cnts:
+                return img, None
+            bx, by, bw, bh = cv2.boundingRect(max(cnts, key=cv2.contourArea))
+            x1, y1, x2, y2, conf = bx, by, bx + bw, by + bh, 1.0
+        else:
+            r = self.model.predict(img, device=0, conf=args.conf, classes=self.tid, verbose=False)[0]
+            if not len(r.boxes):                              # target lock: best box of that class only
+                return img, None
+            b = r.boxes[int(r.boxes.conf.argmax())]
+            x1, y1, x2, y2 = map(int, b.xyxy[0].tolist())
+            conf = float(b.conf)
         cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
         w, hh = max(2, (x2 - x1) // 5), max(2, (y2 - y1) // 5)   # middle 40% of the box
         patch = depth[max(cy - hh, 0):cy + hh, max(cx - w, 0):cx + w].astype(np.float32) * self.scale
@@ -133,7 +155,7 @@ class Locator:
         z = float(np.median(patch)) if patch.size else None
         cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
         cv2.circle(img, (cx, cy), 4, (0, 0, 255), -1)
-        cv2.putText(img, f"{self.target} {float(b.conf):.2f}  " + (f"{z:.3f} m" if z else "no depth"),
+        cv2.putText(img, f"{self.target} {conf:.2f}  " + (f"{z:.3f} m" if z else "no depth"),
                     (x1, max(y1 - 8, 15)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
         return img, ((cx, cy, z) if z else None)
 
