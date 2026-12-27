@@ -48,7 +48,11 @@ pots, fits = PotReader(), load_fits()
 def joint_real(j):
     off, sc = fits[j]
     v, _ = pots.read(JOINTS[j][1], n=10)
-    return real_from_cmd(j, (v - off) / sc)
+    cmd = (v - off) / sc
+    lim = 270 if j == "base" else 180
+    if not -10 <= cmd <= lim + 10:          # pots read garbage when the servo supply is off
+        sys.exit(f"!! {j} pot reads {v:.2f} V (cmd {cmd:.0f}): is the SERVO power supply on?")
+    return real_from_cmd(j, cmd)
 
 
 def cam_to_arm(Xc, Yc, Zc, base_deg, shoulder_deg):
