@@ -35,6 +35,8 @@ p.add_argument("--conf", type=float, default=0.4)
 p.add_argument("--frames", type=int, default=10, help="frames in the rolling median")
 p.add_argument("--depth-res", default="424x240",
                help="depth resolution; lower = sees closer (424x240 min ~0.11 m, 640x480 ~0.17 m)")
+p.add_argument("--laser", type=float, default=None,
+               help="IR projector power (camera default 150, max 360). Lower it if close objects read garbage")
 args, _ = p.parse_known_args()
 
 CAM = CAL["camera"]
@@ -95,7 +97,13 @@ class Locator:
         dw, dh = map(int, args.depth_res.split("x"))
         cfg.enable_stream(rs.stream.depth, dw, dh, rs.format.z16, 30)   # aligned to colour below
         prof = self.pipe.start(cfg)
-        self.scale = prof.get_device().first_depth_sensor().get_depth_scale()
+        self.depth_sensor = prof.get_device().first_depth_sensor()
+        self.scale = self.depth_sensor.get_depth_scale()
+        self.laser_default = None
+        if args.laser is not None and self.depth_sensor.supports(rs.option.laser_power):
+            self.laser_default = self.depth_sensor.get_option(rs.option.laser_power)
+            self.depth_sensor.set_option(rs.option.laser_power, args.laser)
+            print(f"laser power {self.laser_default:.0f} -> {args.laser:.0f}")
         self.align = rs.align(rs.stream.color)
         self.intr = prof.get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
         for _ in range(15):
@@ -141,6 +149,8 @@ class Locator:
         return self.to_arm(samples)[0] if len(samples) == n else None
 
     def close(self):
+        if self.laser_default is not None:      # shared with F1Tenth: leave the camera as we found it
+            self.depth_sensor.set_option(rs.option.laser_power, self.laser_default)
         self.pipe.stop()
 
 
