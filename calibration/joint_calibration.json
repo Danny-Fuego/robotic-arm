@@ -267,7 +267,7 @@
     ],
     "image_origin": "RGB sensor (depth is aligned to colour in live_detect.py)",
     "origin_forward_mm": 41.0,
-    "origin_sideways_mm": 30.0,
-    "origin_sideways_note": "+ = arm's LEFT seen from behind (same sign as base). RGB sits 15 mm outboard of the left IR imager at the camera's end; ~30 mm from body centre is an estimate from the 90 mm body width. Confirm with the ruler test."
+    "origin_sideways_mm": 34.0,
+    "origin_sideways_note": "+ = arm's LEFT seen from behind (same sign as base). Measured Dec 26: body centre to RGB lens centre 30-35 mm, leaning 35; using 34."
   }
 }
