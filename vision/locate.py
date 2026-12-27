@@ -68,11 +68,16 @@ def cam_to_arm(Xc, Yc, Zc, base_deg, shoulder_deg):
                      P[0] * math.sin(b) + P[1] * math.cos(b), P[2]])
 
 
+GRAB_Z_MM = 15      # fingertips go down to about the object's mid-height to grab it
+
+
 def reachable(x, y, z):
-    """Steepest gripper pitch (deg, -90 = straight down) that puts the fingertips 50 mm
-    above (x, y, z) within the joint limits; None if no pitch works."""
+    """Steepest gripper pitch (deg, -90 = straight down) that works BOTH for the hover
+    (fingertips 50 mm above the top) AND for the grab (fingertips down at GRAB_Z_MM);
+    None if no single pitch does both. Checking only the hover was the Dec 27 bug."""
     for pitch in range(-90, 1, 5):
-        if any(within_limits(a) for a in solve(x, y, z + 50, pitch)):
+        if (any(within_limits(a) for a in solve(x, y, z + 50, pitch)) and
+                any(within_limits(a) for a in solve(x, y, GRAB_Z_MM, pitch))):
             return pitch
     return None
 
