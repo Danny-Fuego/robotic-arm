@@ -263,7 +263,11 @@
       "forward = shoulder axis to camera front glass; up = axis to camera bottom (10 mm) + half body height (12.5 mm)",
       "camera looks perpendicular to the upper arm (phone read 87-90 deg, using 0)",
       "arm leans ~3 deg sideways (roll) with the camera on; camera leans with it; NOT compensated",
-      "image origin is a lens, not the body centre: sideways offset still to confirm in the ruler test"
-    ]
+      "origin_* values = body measurements shifted to the RGB lens (datasheet: 4.2 mm behind the glass, RGB 15 mm from left IR)"
+    ],
+    "image_origin": "RGB sensor (depth is aligned to colour in live_detect.py)",
+    "origin_forward_mm": 41.0,
+    "origin_sideways_mm": 30.0,
+    "origin_sideways_note": "+ = arm's LEFT seen from behind (same sign as base). RGB sits 15 mm outboard of the left IR imager at the camera's end; ~30 mm from body centre is an estimate from the 90 mm body width. Confirm with the ruler test."
   }
 }
