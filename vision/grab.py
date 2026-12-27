@@ -32,6 +32,10 @@ def pose(x, y, z, pitch):
     return {j: cmd_from_real(j, v) for j, v in zip(ARM_JOINTS, a)}
 
 
+class Stall(Exception):
+    pass
+
+
 def glide(arm, ch, cur, target, secs):
     steps = max(1, int(secs / DT))
     start = dict(cur)
@@ -46,7 +50,8 @@ def glide(arm, ch, cur, target, secs):
         m = arm.measured_cmd(ch[j], n=1)
         if m is not None and abs(m - cur[j]) > 8 and k > 4:
             arm.kit.servo[ch[j]].angle = m
-            sys.exit(f"!! {j} stalled (commanded {cur[j]:.0f}, at {m:.0f}). Stopped.")
+            cur[j] = m
+            raise Stall(f"{j} stalled (commanded {cur[j]:.0f}, at {m:.0f})")
         time.sleep(max(0, DT - (time.time() - t0)))
 
 
@@ -105,20 +110,28 @@ for j in ARM_JOINTS:
     cur[j] = min(max(cur[j], 0), rng)
     arm.kit.servo[ch[j]].angle = cur[j]
 home = dict(cur)
-
-print("opening gripper"); arm.move(GRIP_CH, GRIP_OPEN)
 STEP = "--step" in sys.argv
-print("to hover");        glide(arm, ch, cur, pose(x, y, top, pitch), 3.0)
-if STEP: input("  [step] at hover: is the gripper centred over the object? Enter to go down... ")
-print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 2.5)
-if STEP: input("  [step] at grab height: are the fingers either side of the object? Enter to close... ")
-print("closing")
-got = close_gripper(arm)
-print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, pitch, 2.0)
-print("GOT IT!" if got else "lifted, but the gripper closed on nothing")
-input("Press Enter to put it back down and return... ")
-path(arm, ch, cur, x, y, GRAB_Z_MM + LIFT_MM, GRAB_Z_MM, pitch, 2.0)
-arm.move(GRIP_CH, GRIP_OPEN)
-path(arm, ch, cur, x, y, GRAB_Z_MM, top, pitch, 2.0)
-glide(arm, ch, cur, home, 3.0)
-print("back at the start pose")
+
+try:
+    print("opening gripper"); arm.move(GRIP_CH, GRIP_OPEN)
+    print("to hover");        glide(arm, ch, cur, pose(x, y, top, pitch), 3.0)
+    if STEP: input("  [step] at hover: is the gripper centred over the object? Enter to go down... ")
+    print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 2.5)
+    if STEP: input("  [step] at grab height: are the fingers either side of the object? Enter to close... ")
+    print("closing")
+    got = close_gripper(arm)
+    print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, pitch, 2.0)
+    print("GOT IT!" if got else "lifted, but the gripper closed on nothing")
+    input("Press Enter to put it back down and return... ")
+    path(arm, ch, cur, x, y, GRAB_Z_MM + LIFT_MM, GRAB_Z_MM, pitch, 2.0)
+    arm.move(GRIP_CH, GRIP_OPEN)
+    path(arm, ch, cur, x, y, GRAB_Z_MM, top, pitch, 2.0)
+    glide(arm, ch, cur, home, 3.0)
+    print("back at the start pose")
+except Stall as e:
+    print(f"!! {e}. Going back to the start pose slowly...")
+    try:
+        glide(arm, ch, cur, home, 5.0)
+        print("back at the start pose")
+    except Stall as e2:
+        print(f"!! {e2} on the way back too: holding here. Move it by hand or run kinematics/look.py")
