@@ -1,0 +1,119 @@
+"""Pick plan step 9: find the target and pick it up.
+
+Start with the arm still at the look pose, target in view, servo power ON.
+    source /mnt/nvme/venv-vision/bin/activate
+    python3 vision/grab.py                  # target = mouse
+Waits for Enter before anything moves. Then:
+  open gripper ~90 mm -> glide to 50 mm above -> straight down to grab height
+  -> close until the fingers stop (contact) -> lift 50 mm -> hold.
+Enter again: put it back down, open, return to the start pose.
+Stops if any joint lags its command by >8 deg (stall).
+"""
+import math, os, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from locate import Locator, args, reachable, GRAB_Z_MM                # noqa: E402
+from calibrate_ads import PotReader, Arm, JOINTS                      # noqa: E402
+from fk_test import CAL, ARM_JOINTS, cmd_from_real                    # noqa: E402
+from ik import solve, within_limits                                   # noqa: E402
+
+HOVER_MM, LIFT_MM, OPEN_MM, DT = 50, 50, 90, 0.05
+G = CAL["gripper"]
+W = G["width_from_cmd"]
+GRIP_OPEN = W["c0"] + math.asin(OPEN_MM / W["W"]) / W["s_rad_per_deg"]
+GRIP_MIN = G["cmd_closed"]                     # never below 85 (fingers jam)
+GRIP_CH = JOINTS["gripper"][0]
+
+
+def pose(x, y, z, pitch):
+    a = next((a for a in solve(x, y, z, pitch) if within_limits(a)), None)
+    if a is None:
+        sys.exit(f"no IK solution at x={x:.0f} y={y:+.0f} z={z:.0f} pitch {pitch}")
+    return {j: cmd_from_real(j, v) for j, v in zip(ARM_JOINTS, a)}
+
+
+def glide(arm, ch, cur, target, secs):
+    steps = max(1, int(secs / DT))
+    start = dict(cur)
+    for k in range(1, steps + 1):
+        t0 = time.time()
+        s = k / steps
+        s = s * s * (3 - 2 * s)
+        for j in ARM_JOINTS:
+            cur[j] = start[j] + (target[j] - start[j]) * s
+            arm.kit.servo[ch[j]].angle = cur[j]
+        j = ARM_JOINTS[k % len(ARM_JOINTS)]
+        m = arm.measured_cmd(ch[j], n=1)
+        if m is not None and abs(m - cur[j]) > 8 and k > 4:
+            arm.kit.servo[ch[j]].angle = m
+            sys.exit(f"!! {j} stalled (commanded {cur[j]:.0f}, at {m:.0f}). Stopped.")
+        time.sleep(max(0, DT - (time.time() - t0)))
+
+
+def path(arm, ch, cur, x, y, z0, z1, pitch, secs, n=5):
+    """Move the fingertips in a straight vertical line from z0 to z1 (n waypoints)."""
+    for i in range(1, n + 1):
+        glide(arm, ch, cur, pose(x, y, z0 + (z1 - z0) * i / n, pitch), secs / n)
+
+
+def close_gripper(arm):
+    """Close 1 deg at a time; contact = the fingers stop following. Hold just past contact."""
+    cmd = arm.measured_cmd(GRIP_CH, n=5)
+    while cmd > GRIP_MIN:
+        cmd -= 1
+        arm.kit.servo[GRIP_CH].angle = cmd
+        time.sleep(0.04)
+        m = arm.measured_cmd(GRIP_CH, n=3)
+        if m is not None and m - cmd > 4:            # commanded further than it can go: touching
+            hold = max(m - 3, GRIP_MIN)              # squeeze a little, not to stall
+            arm.kit.servo[GRIP_CH].angle = hold
+            w = W["W"] * math.sin((m - W["c0"]) * W["s_rad_per_deg"])
+            print(f"  contact at cmd {m:.0f} (~{w:.0f} mm wide), holding at {hold:.0f}")
+            return True
+    print("  closed all the way: nothing in the gripper")
+    return False
+
+
+loc = Locator()
+print(f"looking for a {args.target} (keep the arm still)...")
+p = loc.locate()
+loc.close()
+if p is None:
+    sys.exit(f"No {args.target} found. Is it in view?")
+x, y, z = p
+pitch = reachable(x, y, z)
+if pitch is None:
+    sys.exit(f"{args.target} at x={x:.0f} y={y:+.0f} z={z:.0f} mm: can't get down to grab it (too far).")
+top = z + HOVER_MM
+print(f"\n{args.target} at x={x:.0f}  y={y:+.0f}  z={z:.0f} mm  (top seen by the camera)")
+print(f"plan: hover at z={top:.0f}, down to z={GRAB_Z_MM}, close, lift to z={GRAB_Z_MM + LIFT_MM}; "
+      f"gripper pitch {pitch} deg")
+for label, zz in [("hover", top), ("grab", GRAB_Z_MM)]:
+    t = pose(x, y, zz, pitch)
+    print(f"  {label:5s} " + "   ".join(f"{j} {t[j]:.1f}" for j in ARM_JOINTS))
+input("\nPress Enter to move (Ctrl+C to cancel)... ")
+
+arm = Arm(PotReader())
+ch = {j: JOINTS[j][0] for j in ARM_JOINTS}
+cur = {j: arm.measured_cmd(ch[j], n=10) for j in ARM_JOINTS}
+for j in ARM_JOINTS:
+    rng = arm.kit.servo[ch[j]].actuation_range
+    if cur[j] is None or not -10 <= cur[j] <= rng + 10:
+        sys.exit(f"{j} pot reads {cur[j]}: is the servo power on?")
+    cur[j] = min(max(cur[j], 0), rng)
+    arm.kit.servo[ch[j]].angle = cur[j]
+home = dict(cur)
+
+print("opening gripper"); arm.move(GRIP_CH, GRIP_OPEN)
+print("to hover");        glide(arm, ch, cur, pose(x, y, top, pitch), 3.0)
+print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 2.5)
+print("closing")
+got = close_gripper(arm)
+print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, pitch, 2.0)
+print("GOT IT!" if got else "lifted, but the gripper closed on nothing")
+input("Press Enter to put it back down and return... ")
+path(arm, ch, cur, x, y, GRAB_Z_MM + LIFT_MM, GRAB_Z_MM, pitch, 2.0)
+arm.move(GRIP_CH, GRIP_OPEN)
+path(arm, ch, cur, x, y, GRAB_Z_MM, top, pitch, 2.0)
+glide(arm, ch, cur, home, 3.0)
+print("back at the start pose")
