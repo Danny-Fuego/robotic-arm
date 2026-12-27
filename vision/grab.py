@@ -75,19 +75,20 @@ def close_gripper(arm):
 
 
 loc = Locator()
-print(f"looking for a {args.target} (keep the arm still)...")
+NAME = loc.target
+print(f"looking for a {NAME} (keep the arm still)...")
 p = loc.locate()
 loc.close()
 if p is None:
-    sys.exit(f"No {args.target} found. Is it in view?")
+    sys.exit(f"No {NAME} found. Is it in view?")
 x, y, z = p
 pitch = reachable(x, y, z)
 if pitch is None:
-    sys.exit(f"{args.target} at x={x:.0f} y={y:+.0f} z={z:.0f} mm: can't get down to grab it (too far).")
+    sys.exit(f"{NAME} at x={x:.0f} y={y:+.0f} z={z:.0f} mm: can't get down to grab it (too far).")
 top = z + HOVER_MM
 GRAB_Z_MM = grab_z(z)                          # mid-height of this object
-print(f"\n{args.target} at x={x:.0f}  y={y:+.0f}  z={z:.0f} mm  (top seen by the camera)")
-print(f"plan: hover at z={top:.0f}, down to z={GRAB_Z_MM}, close, lift to z={GRAB_Z_MM + LIFT_MM}; "
+print(f"\n{NAME} at x={x:.0f}  y={y:+.0f}  z={z:.0f} mm  (top seen by the camera)")
+print(f"plan: hover at z={top:.0f}, down to z={GRAB_Z_MM:.0f}, close, lift to z={GRAB_Z_MM + LIFT_MM:.0f}; "
       f"gripper pitch {pitch} deg")
 for label, zz in [("hover", top), ("grab", GRAB_Z_MM)]:
     t = pose(x, y, zz, pitch)
@@ -108,9 +109,9 @@ home = dict(cur)
 print("opening gripper"); arm.move(GRIP_CH, GRIP_OPEN)
 STEP = "--step" in sys.argv
 print("to hover");        glide(arm, ch, cur, pose(x, y, top, pitch), 3.0)
-if STEP: input("  [step] at hover: is the gripper centred over the mouse? Enter to go down... ")
+if STEP: input("  [step] at hover: is the gripper centred over the object? Enter to go down... ")
 print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 2.5)
-if STEP: input("  [step] at grab height: are the fingers either side of the mouse? Enter to close... ")
+if STEP: input("  [step] at grab height: are the fingers either side of the object? Enter to close... ")
 print("closing")
 got = close_gripper(arm)
 print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, pitch, 2.0)
