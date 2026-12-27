@@ -49,9 +49,10 @@ def glide(arm, ch, cur, target, secs):
         j = ARM_JOINTS[k % len(ARM_JOINTS)]
         m = arm.measured_cmd(ch[j], n=1)
         if m is not None and abs(m - cur[j]) > 8 and k > 4:
+            msg = f"{j} stalled (commanded {cur[j]:.0f}, at {m:.0f})"
             arm.kit.servo[ch[j]].angle = m
             cur[j] = m
-            raise Stall(f"{j} stalled (commanded {cur[j]:.0f}, at {m:.0f})")
+            raise Stall(msg)
         time.sleep(max(0, DT - (time.time() - t0)))
 
 
