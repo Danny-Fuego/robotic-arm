@@ -17,7 +17,7 @@ from calibrate_ads import PotReader, Arm, JOINTS                      # noqa: E4
 from fk_test import CAL, ARM_JOINTS, cmd_from_real                    # noqa: E402
 from ik import solve, within_limits                                   # noqa: E402
 
-HOVER_MM, LIFT_MM, OPEN_MM, DT = 50, 50, 90, 0.05
+HOVER_MM, LIFT_MM, OPEN_MM, DT = 50, 50, 115, 0.05   # open wide: ~27 mm slack each side of a 60 mm mouse
 G = CAL["gripper"]
 W = G["width_from_cmd"]
 GRIP_OPEN = W["c0"] + math.asin(OPEN_MM / W["W"]) / W["s_rad_per_deg"]
