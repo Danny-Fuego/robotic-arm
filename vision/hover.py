@@ -64,8 +64,9 @@ ch = {j: JOINTS[j][0] for j in ARM_JOINTS}
 cur = {j: arm.measured_cmd(ch[j], n=10) for j in ARM_JOINTS}
 for j in ARM_JOINTS:
     rng = arm.kit.servo[ch[j]].actuation_range
-    if cur[j] is None or not 0 <= cur[j] <= rng:
+    if cur[j] is None or not -10 <= cur[j] <= rng + 10:
         sys.exit(f"{j} pot reads {cur[j]}: is the servo power on?")
+    cur[j] = min(max(cur[j], 0), rng)            # a joint parked at its end can read a hair past it
     arm.kit.servo[ch[j]].angle = cur[j]          # hold where it is: no jump
 home = dict(cur)
 
