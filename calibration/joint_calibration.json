@@ -250,5 +250,20 @@
     "supply_independent": "Bench test Dec 10 2026 (8.3/7.8/7.4 V): pot volts identical within ~2 mV, so the servos regulate their pots internally; no battery-voltage correction needed.",
     "_notes": "Raw Arduino-count fits (raw_from_cmd, real_from_raw) are obsolete; use volts_from_cmd. real_from_cmd is unchanged (it does not depend on the sensor)."
   },
-  "power_notes": "Dec 12 2026: the PCA9685 screw-terminal input part (reverse-polarity protection) is damaged; under elbow stall current the servo rail sagged 7.9 -> 5.8 V (elbow stuttered, gripper twitched). Feeding V+/GND through header pins bypasses it. Replace the board or bridge the part; no reverse-polarity protection on that path."
+  "power_notes": "Dec 12 2026: the PCA9685 screw-terminal input part (reverse-polarity protection) is damaged; under elbow stall current the servo rail sagged 7.9 -> 5.8 V (elbow stuttered, gripper twitched). Feeding V+/GND through header pins bypasses it. Replace the board or bridge the part; no reverse-polarity protection on that path.",
+  "camera": {
+    "date": "2026-12-26",
+    "mounted_on": "shoulder bracket (moves with base + shoulder only)",
+    "measured_pose": "base 135, shoulder cmd 31.7 (upper arm vertical, read 0 +-1 deg on phone), elbow 45.9, wrist 148",
+    "forward_mm": 45.0,
+    "up_mm": 22.5,
+    "sideways_mm": 0.0,
+    "pitch_vs_upper_arm_deg": 0.0,
+    "notes": [
+      "forward = shoulder axis to camera front glass; up = axis to camera bottom (10 mm) + half body height (12.5 mm)",
+      "camera looks perpendicular to the upper arm (phone read 87-90 deg, using 0)",
+      "arm leans ~3 deg sideways (roll) with the camera on; camera leans with it; NOT compensated",
+      "image origin is a lens, not the body centre: sideways offset still to confirm in the ruler test"
+    ]
+  }
 }
