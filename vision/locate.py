@@ -33,6 +33,8 @@ p.add_argument("--target", default="mouse")
 p.add_argument("--model", default="yolo11n.pt")
 p.add_argument("--conf", type=float, default=0.4)
 p.add_argument("--frames", type=int, default=10, help="frames in the rolling median")
+p.add_argument("--depth-res", default="424x240",
+               help="depth resolution; lower = sees closer (424x240 min ~0.11 m, 640x480 ~0.17 m)")
 args, _ = p.parse_known_args()
 
 CAM = CAL["camera"]
@@ -81,7 +83,8 @@ class Locator:
             sys.exit(f"'{target}' is not a YOLO class")
         self.pipe, cfg = rs.pipeline(), rs.config()
         cfg.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
-        cfg.enable_stream(rs.stream.depth, 640, 480, rs.format.z16, 30)
+        dw, dh = map(int, args.depth_res.split("x"))
+        cfg.enable_stream(rs.stream.depth, dw, dh, rs.format.z16, 30)   # aligned to colour below
         prof = self.pipe.start(cfg)
         self.scale = prof.get_device().first_depth_sensor().get_depth_scale()
         self.align = rs.align(rs.stream.color)
