@@ -105,8 +105,11 @@ for j in ARM_JOINTS:
 home = dict(cur)
 
 print("opening gripper"); arm.move(GRIP_CH, GRIP_OPEN)
+STEP = "--step" in sys.argv
 print("to hover");        glide(arm, ch, cur, pose(x, y, top, pitch), 3.0)
+if STEP: input("  [step] at hover: is the gripper centred over the mouse? Enter to go down... ")
 print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 2.5)
+if STEP: input("  [step] at grab height: are the fingers either side of the mouse? Enter to close... ")
 print("closing")
 got = close_gripper(arm)
 print("lift");            path(arm, ch, cur, x, y, GRAB_Z_MM, GRAB_Z_MM + LIFT_MM, pitch, 2.0)
