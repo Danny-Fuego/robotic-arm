@@ -108,9 +108,12 @@ class Locator:
         w, hh = max(2, (x2 - x1) // 5), max(2, (y2 - y1) // 5)   # middle 40% of the box
         patch = depth[max(cy - hh, 0):cy + hh, max(cx - w, 0):cx + w].astype(np.float32) * self.scale
         patch = patch[patch > 0]
+        z = float(np.median(patch)) if patch.size else None
         cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
         cv2.circle(img, (cx, cy), 4, (0, 0, 255), -1)
-        return img, ((cx, cy, float(np.median(patch))) if patch.size else None)
+        cv2.putText(img, f"{self.target} {float(b.conf):.2f}  " + (f"{z:.3f} m" if z else "no depth"),
+                    (x1, max(y1 - 8, 15)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
+        return img, ((cx, cy, z) if z else None)
 
     def to_arm(self, samples):
         """Median of (cx, cy, z) samples -> arm-frame (x, y, z) mm, using the pots' angles now."""
@@ -135,7 +138,7 @@ class Locator:
 if __name__ == "__main__":
     loc = Locator()
     hist = deque(maxlen=args.frames)      # (cx, cy, z) of the locked target, last N frames
-    last = 0.0
+    last, info = 0.0, ""
     try:
         while True:
             img, s = loc.detect()
@@ -151,7 +154,11 @@ if __name__ == "__main__":
                 ok = f"reachable (gripper pitch {pt})" if pt is not None else "OUT OF REACH"
                 print(f"{args.target}: x={x:6.0f}  y={y:+6.0f}  z={zz:6.0f} mm   "
                       f"(cam {Zc:.3f} m | base {base:+.1f}, shoulder {sh:.1f} deg)  {ok}")
+                info = f"arm frame: x={x:.0f} y={y:+.0f} z={zz:.0f} mm  {ok}"
                 last = time.time()
+            if not s:
+                info = ""
+            cv2.putText(img, info, (10, 470), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 2)
             cv2.imshow("locate", img)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
