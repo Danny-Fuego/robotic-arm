@@ -39,9 +39,15 @@ class Stall(Exception):
     pass
 
 
+LAG_DEG, LAG_CHECKS = 10, 3      # stall = a joint lags >10 deg on 3 checks in a row (~0.6 s)
+
+
 def glide(arm, ch, cur, target, secs):
+    """All joints together, eased. A joint that falls a bit behind while moving is normal
+    (servos lag under load); a STALL is one that stays far behind for ~0.6 s."""
     steps = max(1, int(secs / DT))
     start = dict(cur)
+    lag = {j: 0 for j in ARM_JOINTS}
     for k in range(1, steps + 1):
         t0 = time.time()
         s = k / steps
@@ -50,13 +56,15 @@ def glide(arm, ch, cur, target, secs):
             cur[j] = start[j] + (target[j] - start[j]) * s
             arm.kit.servo[ch[j]].angle = cur[j]
         j = ARM_JOINTS[k % len(ARM_JOINTS)]
-        m = arm.measured_cmd(ch[j], n=1)
-        if m is not None and abs(m - cur[j]) > 8 and k > 4:
+        m = arm.measured_cmd(ch[j], n=2)
+        lag[j] = lag[j] + 1 if (m is not None and abs(m - cur[j]) > LAG_DEG) else 0
+        if lag[j] >= LAG_CHECKS:
             msg = f"{j} stalled (commanded {cur[j]:.0f}, at {m:.0f})"
             arm.kit.servo[ch[j]].angle = m
             cur[j] = m
             raise Stall(msg)
         time.sleep(max(0, DT - (time.time() - t0)))
+    time.sleep(0.3)                      # let the joints catch up before the next move
 
 
 def path(arm, ch, cur, x, y, z0, z1, pitch, secs, n=5):
@@ -120,7 +128,7 @@ try:
     print("opening gripper"); arm.move(GRIP_CH, GRIP_OPEN)
     print("to hover");        glide(arm, ch, cur, pose(x, y, top, pitch), 3.0)
     if STEP: input("  [step] at hover: is the gripper centred over the object? Enter to go down... ")
-    print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 2.5)
+    print("down");            path(arm, ch, cur, x, y, top, GRAB_Z_MM, pitch, 4.0)
     if STEP: input("  [step] at grab height: are the fingers either side of the object? Enter to close... ")
     print("closing")
     got = close_gripper(arm)
