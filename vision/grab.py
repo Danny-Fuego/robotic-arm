@@ -23,6 +23,9 @@ W = G["width_from_cmd"]
 GRIP_OPEN = W["c0"] + math.asin(OPEN_MM / W["W"]) / W["s_rad_per_deg"]
 GRIP_MIN = G["cmd_closed"]                     # never below 85 (fingers jam)
 GRIP_CH = JOINTS["gripper"][0]
+SQUEEZE = 3                                    # deg past contact (set with --squeeze N)
+if "--squeeze" in sys.argv:
+    SQUEEZE = float(sys.argv[sys.argv.index("--squeeze") + 1])
 
 
 def pose(x, y, z, pitch):
@@ -71,7 +74,7 @@ def close_gripper(arm):
         time.sleep(0.04)
         m = arm.measured_cmd(GRIP_CH, n=3)
         if m is not None and m - cmd > 4:            # commanded further than it can go: touching
-            hold = max(m - 3, GRIP_MIN)              # squeeze a little, not to stall
+            hold = max(m - SQUEEZE, GRIP_MIN)        # squeeze past contact; more = firmer grip
             arm.kit.servo[GRIP_CH].angle = hold
             w = W["W"] * math.sin((m - W["c0"]) * W["s_rad_per_deg"])
             print(f"  contact at cmd {m:.0f} (~{w:.0f} mm wide), holding at {hold:.0f}")
