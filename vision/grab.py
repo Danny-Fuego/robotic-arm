@@ -12,7 +12,7 @@ Stops if any joint lags its command by >8 deg (stall).
 import math, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from locate import Locator, args, reachable, GRAB_Z_MM                # noqa: E402
+from locate import Locator, args, reachable, grab_z                # noqa: E402
 from calibrate_ads import PotReader, Arm, JOINTS                      # noqa: E402
 from fk_test import CAL, ARM_JOINTS, cmd_from_real                    # noqa: E402
 from ik import solve, within_limits                                   # noqa: E402
@@ -85,6 +85,7 @@ pitch = reachable(x, y, z)
 if pitch is None:
     sys.exit(f"{args.target} at x={x:.0f} y={y:+.0f} z={z:.0f} mm: can't get down to grab it (too far).")
 top = z + HOVER_MM
+GRAB_Z_MM = grab_z(z)                          # mid-height of this object
 print(f"\n{args.target} at x={x:.0f}  y={y:+.0f}  z={z:.0f} mm  (top seen by the camera)")
 print(f"plan: hover at z={top:.0f}, down to z={GRAB_Z_MM}, close, lift to z={GRAB_Z_MM + LIFT_MM}; "
       f"gripper pitch {pitch} deg")
