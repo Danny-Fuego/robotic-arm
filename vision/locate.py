@@ -63,8 +63,12 @@ def cam_to_arm(Xc, Yc, Zc, base_deg, shoulder_deg):
 
 
 def reachable(x, y, z):
-    """Can IK put the fingertips 50 mm above (x, y, z), pointing straight down?"""
-    return any(within_limits(a) for a in solve(x, y, z + 50, -90))
+    """Steepest gripper pitch (deg, -90 = straight down) that puts the fingertips 50 mm
+    above (x, y, z) within the joint limits; None if no pitch works."""
+    for pitch in range(-90, 1, 5):
+        if any(within_limits(a) for a in solve(x, y, z + 50, pitch)):
+            return pitch
+    return None
 
 
 # --- camera + model (same setup as live_detect.py) ---
@@ -111,7 +115,8 @@ try:
             Xc, Yc, Zc = rs.rs2_deproject_pixel_to_point(intr, [float(cx), float(cy)], float(z))
             base, sh = joint_real("base"), joint_real("shoulder")
             x, y, zz = cam_to_arm(Xc, Yc, Zc, base, sh)
-            ok = "reachable" if reachable(x, y, zz) else "OUT OF REACH"
+            pt = reachable(x, y, zz)
+            ok = f"reachable (gripper pitch {pt})" if pt is not None else "OUT OF REACH"
             print(f"{args.target}: x={x:6.0f}  y={y:+6.0f}  z={zz:6.0f} mm   "
                   f"(cam {Zc:.3f} m | base {base:+.1f}, shoulder {sh:.1f} deg)  {ok}")
             last = time.time()
