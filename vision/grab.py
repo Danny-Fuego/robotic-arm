@@ -117,7 +117,7 @@ loc.close()
 if p is None:
     sys.exit(f"No {NAME} found. Is it in view?")
 x, y, z = p
-AIM_X = float(sys.argv[sys.argv.index("--aim-x") + 1]) if "--aim-x" in sys.argv else 8.0
+AIM_X = float(sys.argv[sys.argv.index("--aim-x") + 1]) if "--aim-x" in sys.argv else 10.0
 if AIM_X:                                       # push the aim further out along the reach line
     rr = math.hypot(x, y)
     x, y = x * (rr + AIM_X) / rr, y * (rr + AIM_X) / rr
