@@ -35,7 +35,7 @@ p.add_argument("--conf", type=float, default=0.4)
 p.add_argument("--frames", type=int, default=10, help="frames in the rolling median")
 p.add_argument("--depth-res", default="424x240",
                help="depth resolution; lower = sees closer (424x240 min ~0.11 m, 640x480 ~0.17 m)")
-p.add_argument("--color", default=None, choices=["green", "pink", "pinkgreen", "yellow", "orange"],
+p.add_argument("--color", default=None, choices=["green", "blue", "pink", "pinkgreen", "yellow", "orange"],
                help="find the object by COLOUR instead of YOLO (e.g. the tennis ball)")
 p.add_argument("--laser", type=float, default=60,
                help="IR projector power (camera default 150, max 360). Lower it if close objects read garbage")
@@ -101,7 +101,8 @@ def reachable(x, y, z):
 
 # --- camera + model (same setup as live_detect.py) ---
 class Locator:
-    HSV = {"green": [((35, 80, 50), (85, 255, 255))],                 # OpenCV hue 0-180
+    HSV = {"green": [((35, 60, 50), (85, 255, 255))],                 # OpenCV hue 0-180
+           "blue": [((90, 50, 60), (130, 255, 255))],
            "pink": [((140, 60, 70), (180, 255, 255)), ((0, 60, 70), (8, 255, 255))],
            "yellow": [((20, 90, 90), (35, 255, 255))],
            "pinkgreen": [((35, 80, 50), (85, 255, 255)), ((140, 60, 70), (180, 255, 255)),
