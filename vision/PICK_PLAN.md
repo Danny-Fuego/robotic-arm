@@ -1,6 +1,11 @@
 # Pick-up-a-mouse plan (pseudocode)
 
-Status: planned Dec 25 2026, not built yet. Waiting on camera measurements.
+Status (Dec 27 2026): WORKING. vision/grab.py picks up a tennis ball regularly
+(found by colour: `python3 kinematics/look.py` then `python3 vision/grab.py --color pinkgreen --step`).
+Defaults that made it work: depth 424x240 + laser 60 (sees down to ~0.09 m), aim at the object's
+centre (one radius behind the seen surface) + 12 mm further out, separate hover/grab gripper pitch
+(grab ~-80 deg), grab 8 mm below mid-height, close to (width - 15 mm) and hold <= 10 s.
+Reach for grabbing: ~120-170 mm from the base axis.
 Camera rides on the shoulder bracket: only BASE and SHOULDER move what it sees.
 Rule: look only while stopped. Once the arm reaches, the camera loses the target
 ("look, then reach blind"), so step 5 must be accurate.

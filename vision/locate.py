@@ -37,7 +37,7 @@ p.add_argument("--depth-res", default="424x240",
                help="depth resolution; lower = sees closer (424x240 min ~0.11 m, 640x480 ~0.17 m)")
 p.add_argument("--color", default=None, choices=["green", "pink", "pinkgreen", "yellow", "orange"],
                help="find the object by COLOUR instead of YOLO (e.g. the tennis ball)")
-p.add_argument("--laser", type=float, default=None,
+p.add_argument("--laser", type=float, default=60,
                help="IR projector power (camera default 150, max 360). Lower it if close objects read garbage")
 args, _ = p.parse_known_args()
 

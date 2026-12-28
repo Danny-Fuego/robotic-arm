@@ -117,7 +117,7 @@ loc.close()
 if p is None:
     sys.exit(f"No {NAME} found. Is it in view?")
 x, y, z = p
-AIM_X = float(sys.argv[sys.argv.index("--aim-x") + 1]) if "--aim-x" in sys.argv else 10.0
+AIM_X = float(sys.argv[sys.argv.index("--aim-x") + 1]) if "--aim-x" in sys.argv else 12.0
 if AIM_X:                                       # push the aim further out along the reach line
     rr = math.hypot(x, y)
     x, y = x * (rr + AIM_X) / rr, y * (rr + AIM_X) / rr
@@ -125,7 +125,7 @@ pitch = reachable(x, y, z)
 if pitch is None:
     sys.exit(f"{NAME} at x={x:.0f} y={y:+.0f} z={z:.0f} mm: can't get down to grab it (too far).")
 top = z + HOVER_MM
-DEEPER = float(sys.argv[sys.argv.index("--deeper") + 1]) if "--deeper" in sys.argv else 0.0
+DEEPER = float(sys.argv[sys.argv.index("--deeper") + 1]) if "--deeper" in sys.argv else 8.0
 GRAB_Z_MM = grab_z(z) - DEEPER                 # mid-height of this object (minus --deeper mm)
 P_HOVER = steepest(x, y, top)                  # hover high can't tilt as steeply ...
 P_GRAB = steepest(x, y, GRAB_Z_MM)             # ... as the grab can, so blend on the way down
