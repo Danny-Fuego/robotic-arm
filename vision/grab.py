@@ -121,9 +121,12 @@ pitch = reachable(x, y, z)
 if pitch is None:
     sys.exit(f"{NAME} at x={x:.0f} y={y:+.0f} z={z:.0f} mm: can't get down to grab it (too far).")
 top = z + HOVER_MM
-GRAB_Z_MM = grab_z(z)                          # mid-height of this object
+DEEPER = float(sys.argv[sys.argv.index("--deeper") + 1]) if "--deeper" in sys.argv else 0.0
+GRAB_Z_MM = grab_z(z) - DEEPER                 # mid-height of this object (minus --deeper mm)
 P_HOVER = steepest(x, y, top)                  # hover high can't tilt as steeply ...
-P_GRAB = pitch                                 # ... as the grab can, so blend on the way down
+P_GRAB = steepest(x, y, GRAB_Z_MM)             # ... as the grab can, so blend on the way down
+if P_GRAB is None:
+    sys.exit(f"can't reach {DEEPER:.0f} mm deeper here; use a smaller --deeper")
 P_LIFT = round(P_GRAB + (P_HOVER - P_GRAB) * LIFT_MM / max(1, top - GRAB_Z_MM))
 print(f"\n{NAME} at x={x:.0f}  y={y:+.0f}  z={z:.0f} mm  (top seen by the camera)")
 print(f"plan: hover at z={top:.0f}, down to z={GRAB_Z_MM:.0f}, close, lift to z={GRAB_Z_MM + LIFT_MM:.0f}; "
